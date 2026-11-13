@@ -37,6 +37,7 @@ Tudo aqui é função pura sobre listas de dicts. A orquestração (Ghostfolio, 
 """
 from __future__ import annotations
 
+import math
 from datetime import date, timedelta
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
@@ -157,89 +158,140 @@ def chain(returns: Iterable[Optional[float]]) -> Optional[float]:
     return round(growth - 1.0, 8) if visto else None
 
 
-def annualize(cumulative: Optional[float], days: int) -> Optional[float]:
-    """Retorno acumulado -> equivalente anual. `None` em janela curta demais.
+# Abaixo de um ano não se anualiza nada. É a regra do GIPS, e é a que separa uma medida de
+# uma projeção: com 7 semanas de série, +6% no período viravam "+57% a.a." em destaque, e
+# quem planeja aposentadoria com esse número planeja com ficção. Abaixo disso a tela mostra
+# o retorno DO PERÍODO ("+6% em 7 semanas"), que é o que de fato aconteceu.
+MIN_ANNUAL_DAYS = 365
 
-    Abaixo de 30 dias a anualização vira ficção: 1% em uma semana viram 68% ao ano, e o
-    número aparece na tela com cara de projeção.
-    """
-    if cumulative is None or days < 30 or cumulative <= -1:
+
+def annualize(cumulative: Optional[float], days: int) -> Optional[float]:
+    """Retorno acumulado -> equivalente anual. `None` abaixo de `MIN_ANNUAL_DAYS`."""
+    if cumulative is None or days < MIN_ANNUAL_DAYS or cumulative <= -1:
         return None
     return round((1.0 + cumulative) ** (365.0 / days) - 1.0, 6)
 
 
 # --- XIRR ---------------------------------------------------------------------------
 
-def _npv(rate: float, cashflows: Sequence[tuple[date, float]], base: date) -> float:
+def _npv(
+    rate: float, cashflows: Sequence[tuple[date, float]], base: date, unit_days: float = 365.0
+) -> Optional[float]:
+    """Valor presente com o tempo medido em `unit_days`. `None` quando não é finito.
+
+    `unit_days=365` dá a taxa anual; `unit_days=dias da janela` dá a taxa DO PERÍODO — a
+    mesma equação, com outra régua de tempo, e é assim que se mede o dinheiro numa janela
+    curta sem anualizar. Perto de r = −1 o desconto explode: em Python `**` levanta
+    OverflowError e a divisão vira inf, então os dois casos viram "sem valor" aqui, e quem
+    varre a curva trata o ponto como fora do domínio.
+    """
+    g = 1.0 + rate
     total = 0.0
-    for d, amount in cashflows:
-        anos = (d - base).days / 365.0
-        total += amount / ((1.0 + rate) ** anos)
-    return total
+    try:
+        for d, amount in cashflows:
+            total += amount / (g ** ((d - base).days / unit_days))
+    except (OverflowError, ZeroDivisionError):
+        return None
+    return total if math.isfinite(total) else None
+
+
+# Grade da varredura em g = 1 + r: de −99,9999% a +99.999.900% no período, em passos
+# geométricos. Geométrica porque é na escala de (1+r) que o desconto é suave; 600 pontos
+# separam raízes que diferem em ~5% de g, folga de sobra para fluxo de carteira real.
+_G_MIN, _G_MAX, _G_PASSOS = 1e-6, 1e6, 600
+
+
+def xirr_solve(
+    cashflows: Sequence[tuple[date, float]], unit_days: float = 365.0
+) -> Optional[Dict[str, Any]]:
+    """Taxa interna de retorno com datas irregulares: `{'rate', 'ambiguous'}` ou `None`.
+
+    Convenção do sinal: aporte é NEGATIVO (saiu do seu bolso) e o valor final é POSITIVO.
+    `None` quando não há solução, o que acontece de verdade e não é erro: uma série sem
+    troca de sinal (só aportes, sem valor final) não tem taxa.
+
+    **Varredura em vez de Newton.** O Newton com bisseção de reserva partia de um chute e
+    achava UMA raiz, qualquer que fosse, num intervalo fixo de −99,99% a +1.000%. A
+    varredura percorre a curva inteira, bisecta cada troca de sinal e por isso sabe quantas
+    raízes existem. É determinística e custa ~600 × nº de fluxos, irrelevante aqui.
+
+    **A menor raiz, e `ambiguous` só com raiz de verdade.** Fluxos que trocam de sinal mais
+    de uma vez podem ter mais de uma taxa que zera o valor presente. Contar trocas de sinal
+    (regra de Descartes) acusaria toda série com dividendo no meio, que quase sempre tem
+    taxa única, e o aviso viraria ruído. Aqui o aviso só liga quando a varredura ACHOU duas
+    raízes, e a taxa devolvida é a menor delas: entre duas respostas certas, a menos
+    otimista.
+
+    **Tolerância relativa:** |VP| ≤ 1e-12 × Σ|fluxos|. Uma tolerância absoluta fixa é
+    folgada demais para fluxos de centavos e estreita demais para milhões.
+    """
+    fluxos = [(d, float(a)) for d, a in cashflows if a]
+    if len(fluxos) < 2:
+        return None
+    if not (any(a > 0 for _, a in fluxos) and any(a < 0 for _, a in fluxos)):
+        return None  # sem troca de sinal não existe raiz
+    base = min(d for d, _ in fluxos)
+    if all(d == base for d, _ in fluxos):
+        return None  # sem duração não existe taxa
+    tol = 1e-12 * sum(abs(a) for _, a in fluxos)
+
+    def vp(g: float) -> Optional[float]:
+        return _npv(g - 1.0, fluxos, base, unit_days)
+
+    passo = (_G_MAX / _G_MIN) ** (1.0 / (_G_PASSOS - 1))
+    grade = [_G_MIN * passo ** k for k in range(_G_PASSOS)]
+    valores = [vp(g) for g in grade]
+
+    def bissecta(lo: float, hi: float, f_lo: float) -> Optional[float]:
+        for _ in range(200):
+            mid = math.sqrt(lo * hi)
+            f_mid = vp(mid)
+            if f_mid is None:
+                return None
+            if abs(f_mid) <= tol or hi / lo - 1.0 < 1e-15:
+                return mid
+            if f_lo * f_mid < 0:
+                hi = mid
+            else:
+                lo, f_lo = mid, f_mid
+        return math.sqrt(lo * hi)
+
+    raizes: List[float] = []
+    for i in range(len(grade) - 1):
+        f_lo, f_hi = valores[i], valores[i + 1]
+        if f_lo is None or f_hi is None:
+            continue  # fora do domínio numérico: o piso efetivo sai da própria varredura
+        if f_lo == 0:
+            raizes.append(grade[i])
+            continue
+        # Zero exato na ponta de cima é contado no intervalo seguinte, como `f_lo == 0`;
+        # contá-lo aqui também faria uma raiz só parecer duas.
+        if f_hi == 0 or f_lo * f_hi > 0:
+            continue
+        raiz = bissecta(grade[i], grade[i + 1], f_lo)
+        if raiz is not None:
+            raizes.append(raiz)
+    if valores[-1] == 0:
+        raizes.append(grade[-1])
+
+    if not raizes:
+        return None  # a raiz não está na faixa: melhor nenhum número que um errado
+    return {"rate": round(min(raizes) - 1.0, 6), "ambiguous": len(raizes) > 1}
 
 
 def xirr(
-    cashflows: Sequence[tuple[date, float]], guess: float = 0.1
+    cashflows: Sequence[tuple[date, float]], unit_days: float = 365.0
 ) -> Optional[float]:
-    """Taxa interna de retorno com datas irregulares.
-
-    Convenção do sinal: aporte é NEGATIVO (saiu do seu bolso) e o valor final é POSITIVO.
-    Devolve `None` quando não há solução — o que acontece de verdade e não é erro: uma
-    série sem troca de sinal (só aportes, sem valor final) não tem taxa.
-
-    Newton-Raphson com BISSEÇÃO de reserva. Só Newton diverge em séries reais com fluxos
-    grandes e próximos, e uma taxa divergida vira "+4.000% a.a." na tela sem nada avisar.
-    """
-    if len(cashflows) < 2:
-        return None
-    if not (any(a > 0 for _, a in cashflows) and any(a < 0 for _, a in cashflows)):
-        return None  # sem troca de sinal não existe raiz
-
-    base = min(d for d, _ in cashflows)
-    rate = guess
-    for _ in range(60):
-        try:
-            f = _npv(rate, cashflows, base)
-            derivada = (_npv(rate + 1e-6, cashflows, base) - f) / 1e-6
-        except (OverflowError, ZeroDivisionError):
-            break
-        if abs(f) < 1e-7:
-            return round(rate, 6)
-        if derivada == 0:
-            break
-        passo = f / derivada
-        novo = rate - passo
-        if novo <= -0.9999 or abs(novo) > 1e6:
-            break
-        rate = novo
-    else:
-        return round(rate, 6) if -0.9999 < rate < 1e6 else None
-
-    # Newton não convergiu: bisseção num intervalo amplo mas finito.
-    lo, hi = -0.9999, 10.0
-    try:
-        f_lo, f_hi = _npv(lo, cashflows, base), _npv(hi, cashflows, base)
-    except (OverflowError, ZeroDivisionError):
-        return None
-    if f_lo * f_hi > 0:
-        return None  # a raiz não está no intervalo — melhor nenhum número que um errado
-    for _ in range(200):
-        mid = (lo + hi) / 2
-        f_mid = _npv(mid, cashflows, base)
-        if abs(f_mid) < 1e-9:
-            break
-        if f_lo * f_mid < 0:
-            hi, f_hi = mid, f_mid
-        else:
-            lo, f_lo = mid, f_mid
-    return round((lo + hi) / 2, 6)
+    """A taxa de `xirr_solve`, sem o diagnóstico. Anual por padrão."""
+    res = xirr_solve(cashflows, unit_days)
+    return res["rate"] if res else None
 
 
-def money_weighted_return(
+def _cashflows(
     flows: Sequence[Dict[str, Any]], final_value: float, final_date: date,
-    initial_value: float = 0.0, initial_date: Optional[date] = None,
-) -> Optional[float]:
-    """XIRR anualizado da carteira. `flows` no sinal deste módulo (aporte positivo).
+    initial_value: float, initial_date: Optional[date],
+) -> List[tuple[date, float]]:
+    """Fluxos da carteira -> fluxos do investidor, com o sinal do XIRR.
 
     A conversão de sinal acontece aqui: para o XIRR, o dinheiro que ENTRA na carteira é
     saída do seu bolso e entra negativo.
@@ -254,7 +306,28 @@ def money_weighted_return(
             continue
         cash.append((d, -float(f["amount"])))
     cash.append((final_date, float(final_value)))
-    return xirr(cash)
+    return cash
+
+
+def money_weighted_detail(
+    flows: Sequence[Dict[str, Any]], final_value: float, final_date: date,
+    initial_value: float = 0.0, initial_date: Optional[date] = None,
+    unit_days: float = 365.0,
+) -> Optional[Dict[str, Any]]:
+    """`{'rate', 'ambiguous'}` do dinheiro da carteira. `flows` no sinal deste módulo
+    (aporte positivo). Com `unit_days` = dias da janela, a taxa é a DO PERÍODO."""
+    return xirr_solve(
+        _cashflows(flows, final_value, final_date, initial_value, initial_date), unit_days
+    )
+
+
+def money_weighted_return(
+    flows: Sequence[Dict[str, Any]], final_value: float, final_date: date,
+    initial_value: float = 0.0, initial_date: Optional[date] = None,
+) -> Optional[float]:
+    """XIRR anualizado da carteira. `flows` no sinal deste módulo (aporte positivo)."""
+    res = money_weighted_detail(flows, final_value, final_date, initial_value, initial_date)
+    return res["rate"] if res else None
 
 
 # --- semana ISO ---------------------------------------------------------------------

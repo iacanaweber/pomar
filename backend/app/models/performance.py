@@ -47,10 +47,22 @@ class PerformanceResponse(BaseModel):
         description="Pesos do benchmark composto, derivados da carteira alvo do usuário.",
     )
     twr: Optional[float] = Field(None, description="TWR acumulado da janela (fração).")
-    twr_annualized: Optional[float] = None
-    xirr: Optional[float] = Field(
-        None, description="Retorno ponderado pelo dinheiro, anualizado (fração)."
+    twr_annualized: Optional[float] = Field(
+        None, description="TWR anualizado. Só com um ano ou mais de série; antes, None."
     )
+    xirr: Optional[float] = Field(
+        None,
+        description="Retorno ponderado pelo dinheiro, anualizado (fração). Só com um ano "
+        "ou mais de série; antes, None.",
+    )
+    xirr_period: Optional[float] = Field(
+        None, description="Retorno ponderado pelo dinheiro DO PERÍODO, sem anualizar (fração)."
+    )
+    xirr_ambiguous: bool = Field(
+        False,
+        description="Mais de uma taxa zera o valor presente dos fluxos; a devolvida é a menor.",
+    )
+    days: int = Field(0, description="Dias corridos entre o primeiro e o último ponto.")
     invested: float = Field(0.0, description="Aportes líquidos no período (BRL).")
     current_value: float = 0.0
     window: str = Field("all", description="Janela pedida: '3m' | '6m' | '12m' | 'all'.")

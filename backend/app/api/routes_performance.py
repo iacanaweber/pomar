@@ -18,6 +18,15 @@ from app.services import twr, weekly
 router = APIRouter()
 
 WINDOW_DAYS = {"3m": 92, "6m": 183, "12m": 366}
+WINDOW_LABEL = {"3m": "3 meses", "6m": "6 meses", "12m": "12 meses"}
+
+
+def _duracao(dias: int) -> str:
+    """'7 semanas', '1 semana', '5 dias': a duração da série dita por extenso."""
+    if dias < 7:
+        return f"{dias} dia{'s' if dias != 1 else ''}"
+    semanas = round(dias / 7)
+    return f"{semanas} semana{'s' if semanas != 1 else ''}"
 
 
 @router.get("/performance", response_model=PerformanceResponse)
@@ -39,8 +48,12 @@ async def performance(
 
     # Recorte da janela. O ponto imediatamente ANTERIOR ao corte entra como base: sem ele,
     # o primeiro retorno da janela seria medido contra o nada.
+    serie_curta = False
     if window != "all":
         limite = date.today() - timedelta(days=WINDOW_DAYS[window])
+        # A série começa DEPOIS do corte: a janela pedida é maior que o que existe, e a tela
+        # mostraria "12 meses" sobre 7 semanas sem avisar.
+        serie_curta = date.fromisoformat(todas[0]["week_end"]) > limite
         dentro = [w for w in todas if date.fromisoformat(w["week_end"]) >= limite]
         if len(dentro) < len(todas):
             idx = todas.index(dentro[0]) if dentro else len(todas) - 1
@@ -60,7 +73,10 @@ async def performance(
         if i == 0:
             acc = 0.0
         else:
-            acumulado = twr.chain([acumulado, w["twr_period"]]) or acumulado
+            # Sem `or`: um acumulado de exatamente 0 é um valor, e `or` o trocaria pelo
+            # anterior.
+            novo = twr.chain([acumulado, w["twr_period"]])
+            acumulado = novo if novo is not None else acumulado
             acc = acumulado
         saida_pontos.append(WeeklyPoint(
             week_of=w["week_of"], week_end=w["week_end"], captured_at=w["captured_at"],
@@ -112,6 +128,10 @@ async def performance(
 
     # XIRR sobre os fluxos congelados da janela + o valor final. Responde "quanto o meu
     # dinheiro rendeu" e por isso NÃO é comparado com índice.
+    #
+    # Resolvido com a JANELA como unidade de tempo: a taxa que sai é a do período, que é o
+    # que a tela mostra abaixo de um ano. A anual é a mesma taxa reescalada, e só existe a
+    # partir de `MIN_ANNUAL_DAYS`.
     fluxos: List[Dict] = []
     for w in pontos[1:]:
         try:
@@ -119,12 +139,22 @@ async def performance(
         except (TypeError, ValueError):
             continue
     valor_final = pontos[-1]["total_value"]
-    xirr = twr.money_weighted_return(
-        fluxos, valor_final, datas[-1],
-        initial_value=pontos[0]["total_value"], initial_date=datas[0],
-    ) if len(pontos) > 1 else None
-
     dias = (datas[-1] - datas[0]).days
+    mwr = twr.money_weighted_detail(
+        fluxos, valor_final, datas[-1],
+        initial_value=pontos[0]["total_value"], initial_date=datas[0], unit_days=dias,
+    ) if len(pontos) > 1 and dias > 0 else None
+    xirr_period = mwr["rate"] if mwr else None
+    xirr = (
+        round((1.0 + xirr_period) ** (365.0 / dias) - 1.0, 6)
+        if xirr_period is not None and dias >= twr.MIN_ANNUAL_DAYS and xirr_period > -1
+        else None
+    )
+
+    if serie_curta:
+        warnings.append(
+            f"A janela pedida é de {WINDOW_LABEL[window]}; a série tem {_duracao(dias)}."
+        )
     if any(p.late for p in saida_pontos):
         warnings.append(
             "Alguns pontos foram capturados fora da janela do domingo."
@@ -142,6 +172,7 @@ async def performance(
     return PerformanceResponse(
         points=saida_pontos, benchmarks=series, composite_weights=pesos,
         twr=rebase, twr_annualized=twr.annualize(rebase, dias), xirr=xirr,
+        xirr_period=xirr_period, xirr_ambiguous=bool(mwr and mwr["ambiguous"]), days=dias,
         invested=round(sum(float(f.get("amount", 0)) for f in fluxos), 2),
         current_value=valor_final, window=window, gaps=buracos, warnings=warnings,
     )

@@ -33,6 +33,14 @@ export function signedPct(value: number | null | undefined, digits = 1): string 
   return value == null ? "—" : `${withSign(value * 100, digits)}%`;
 }
 
+/** Duração de uma série em dias corridos, por extenso: "7 semanas", "1 semana", "5 dias".
+ *  É o rótulo do retorno do período, que abaixo de um ano substitui o "a.a.". */
+export function duracao(days: number): string {
+  if (days < 7) return `${days} dia${days === 1 ? "" : "s"}`;
+  const semanas = Math.round(days / 7);
+  return `${semanas} semana${semanas === 1 ? "" : "s"}`;
+}
+
 /** Diferença em pontos percentuais -> "+2,3 p.p.". Entrada já em p.p. */
 export function signedPp(value: number, digits = 1): string {
   return `${withSign(value, digits)} p.p.`;

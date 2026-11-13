@@ -154,6 +154,12 @@ diferentes:
 - **XIRR** (ponderado pelo dinheiro) — "quanto o meu dinheiro rendeu". Sensível a QUANDO
   o dinheiro entrou, e por isso não se compara a índice.
 
+**Nada é anualizado abaixo de um ano.** Com poucas semanas de série, "+6% no período" vira
+"+57% a.a." e o número passa a ser lido como projeção. Antes de um ano a tela mostra o
+retorno do período ("+6,1% em 7 semanas"), e o XIRR é resolvido com a própria janela como
+unidade de tempo. O solver varre a curva inteira em vez de partir de um chute: quando mais
+de uma taxa fecha os fluxos, ele devolve a menor e avisa.
+
 **Os fluxos vêm das duas fontes**, porque metade do patrimônio nunca esteve no Ghostfolio:
 as transações de renda variável saem do Ghostfolio (`/api/v1/activities`) e os aportes e
 resgates de renda fixa dos lançamentos do próprio app. Um dividendo entra como *saída*: o

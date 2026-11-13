@@ -148,8 +148,15 @@ def test_anualiza_janela_de_um_ano():
     assert twr.annualize(0.12, days=365) == pytest.approx(0.12, abs=1e-6)
 
 
-def test_anualiza_meio_ano():
-    assert twr.annualize(0.10, days=182) == pytest.approx(1.10 ** (365 / 182) - 1, abs=1e-6)
+def test_meio_ano_nao_e_anualizado():
+    """Abaixo de um ano não se anualiza (GIPS): com 7 semanas de série a tela mostrava
+    "+57% a.a.", e o número era lido como projeção."""
+    assert twr.annualize(0.10, days=182) is None
+    assert twr.annualize(0.10, days=364) is None
+
+
+def test_anualiza_a_partir_de_um_ano():
+    assert twr.annualize(0.21, days=730) == pytest.approx(0.10, abs=1e-6)
 
 
 # --- XIRR ---
@@ -182,6 +189,51 @@ def test_xirr_com_um_fluxo_so_e_none():
 def test_xirr_negativo_quando_o_dinheiro_encolheu():
     r = twr.xirr([(D("2026-01-01"), -1000.0), (D("2027-01-01"), 900.0)])
     assert r is not None and r < 0
+
+
+def test_xirr_do_periodo_usa_a_janela_como_unidade():
+    """−1000 e +1050 em 49 dias: 5% no período, e não "+44% a.a."."""
+    fluxos = [(D("2026-01-01"), -1000.0), (D("2026-02-19"), 1050.0)]
+    assert twr.xirr(fluxos, unit_days=49) == pytest.approx(0.05, abs=1e-6)
+
+
+def test_xirr_de_queda_forte_em_janela_curta_e_finito():
+    """−30% em duas semanas: perto de r = −1 o desconto explode, e a varredura precisa
+    tratar o trecho fora do domínio em vez de devolver None."""
+    fluxos = [(D("2026-01-01"), -1000.0), (D("2026-01-15"), 700.0)]
+    assert twr.xirr(fluxos, unit_days=14) == pytest.approx(-0.30, abs=1e-6)
+    anual = twr.xirr(fluxos)
+    assert anual is not None and -1 < anual < -0.99
+
+
+def test_dividendo_no_meio_nao_torna_a_taxa_ambigua():
+    """Dividendo é fluxo positivo no meio da série: troca de sinal a mais, mas taxa única.
+    Contar trocas de sinal acusaria quase toda carteira com legado."""
+    fluxos = [
+        (D("2026-01-01"), -10_000.0), (D("2026-02-01"), -1_000.0), (D("2026-03-01"), 50.0),
+        (D("2026-04-01"), -1_000.0), (D("2026-05-01"), 60.0), (D("2026-07-01"), 12_500.0),
+    ]
+    res = twr.xirr_solve(fluxos)
+    assert res is not None and res["ambiguous"] is False
+
+
+def test_duas_taxas_devolvem_a_menor_e_avisam():
+    """−100, +230, −132 em anos inteiros: 10% e 20% zeram o valor presente."""
+    fluxos = [(D("2025-01-01"), -100.0), (D("2026-01-01"), 230.0), (D("2027-01-01"), -132.0)]
+    res = twr.xirr_solve(fluxos)
+    assert res["rate"] == pytest.approx(0.10, abs=1e-6)
+    assert res["ambiguous"] is True
+
+
+def test_tolerancia_relativa_vale_para_milhoes_e_centavos():
+    milhoes = [(D("2026-01-01"), -3_000_000.0), (D("2027-01-01"), 3_300_000.0)]
+    centavos = [(D("2026-01-01"), -0.30), (D("2027-01-01"), 0.33)]
+    assert twr.xirr(milhoes) == pytest.approx(0.10, abs=1e-6)
+    assert twr.xirr(centavos) == pytest.approx(0.10, abs=1e-6)
+
+
+def test_xirr_sem_duracao_e_none():
+    assert twr.xirr([(D("2026-01-01"), -100.0), (D("2026-01-01"), 110.0)]) is None
 
 
 def test_money_weighted_converte_o_sinal():

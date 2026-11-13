@@ -103,7 +103,18 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "source": "calculado: retorno de cada semana encadeado multiplicativamente "
         "(Modified Dietz para ponderar o fluxo dentro da semana)",
         "interpretation": "É a única série da curva comparável a um índice, porque índice não "
-        "tem aporte. O XIRR ao lado responde outra pergunta: quanto o SEU dinheiro rendeu.",
+        "tem aporte. O XIRR ao lado responde outra pergunta: quanto o SEU dinheiro rendeu. "
+        "Com menos de um ano de série nada é anualizado: o número é o retorno do período.",
+    },
+    "xirr": {
+        "label": "Quanto o seu dinheiro rendeu",
+        "definition": "Retorno ponderado pelo dinheiro (XIRR): a taxa que, aplicada a cada "
+        "aporte e resgate desde a data em que aconteceu, chega ao patrimônio de hoje.",
+        "source": "calculado: fluxos congelados de cada semana, mais o patrimônio inicial e "
+        "o final da janela",
+        "interpretation": "Sensível a QUANDO o dinheiro entrou, por isso não se compara a "
+        "índice. Abaixo de um ano é o rendimento do período, não uma taxa anual: anualizar "
+        "poucas semanas multiplica o ruído e o número passa a parecer projeção.",
     },
     "min_ticket": {
         "label": "Ticket mínimo",

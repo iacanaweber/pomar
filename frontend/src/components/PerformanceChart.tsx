@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { PerformanceResponse } from "../types";
-import { money, signedPct } from "../lib/format";
+import { duracao, money, signedPct } from "../lib/format";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -117,6 +117,9 @@ export function PerformanceChart({
   // Com menos de quatro pontos, uma linha sugere uma tendência que ainda não existe.
   const poucosPontos = points.length < 4;
 
+  // A taxa anual só existe a partir de um ano de série; antes, a do período.
+  const rendeu = data.xirr ?? data.xirr_period ?? null;
+
   const todos = series.flatMap((s) => s.values.filter((v): v is number => v != null));
   const min = Math.min(0, ...todos);
   const max = Math.max(0, ...todos);
@@ -172,7 +175,11 @@ export function PerformanceChart({
       </div>
 
       {/* Os dois números respondem perguntas diferentes e por isso ficam lado a lado, com
-          rótulo curto e distinto — não são duas versões do mesmo. */}
+          rótulo curto e distinto — não são duas versões do mesmo.
+
+          Abaixo de um ano nenhum dos dois é anualizado: o servidor manda `null` nos campos
+          anuais e a tela diz o período. "+6% em 7 semanas" é o que aconteceu; "+57% a.a."
+          era uma extrapolação com cara de projeção. */}
       <div className="perf-stats">
         <div className="perf-stat">
           <Tooltip metricKey="twr">
@@ -181,16 +188,29 @@ export function PerformanceChart({
           <strong className={(data.twr ?? 0) >= 0 ? "perf-up" : "perf-down"}>
             {signedPct(data.twr)}
           </strong>
-          {data.twr_annualized != null && (
-            <span className="muted">{signedPct(data.twr_annualized)} a.a.</span>
-          )}
+          <span className="muted">
+            {data.twr_annualized != null
+              ? `${signedPct(data.twr_annualized)} a.a.`
+              : `em ${duracao(data.days ?? 0)}`}
+          </span>
         </div>
         <div className="perf-stat">
-          <span className="muted">XIRR · quanto o seu dinheiro rendeu</span>
-          <strong className={(data.xirr ?? 0) >= 0 ? "perf-up" : "perf-down"}>
-            {data.xirr == null ? "—" : `${signedPct(data.xirr)} a.a.`}
+          <Tooltip metricKey="xirr">
+            <span className="muted">Seu dinheiro rendeu</span>
+          </Tooltip>
+          <strong className={(rendeu ?? 0) >= 0 ? "perf-up" : "perf-down"}>
+            {signedPct(rendeu)}
           </strong>
-          <span className="muted">não se compara a índice</span>
+          <span className="muted">
+            {rendeu == null
+              ? "não se compara a índice"
+              : data.xirr != null
+                ? "ao ano · não se compara a índice"
+                : `em ${duracao(data.days ?? 0)} · não se compara a índice`}
+          </span>
+          {data.xirr_ambiguous && (
+            <span className="muted">Mais de uma taxa fecha estes fluxos; mostramos a menor.</span>
+          )}
         </div>
         <div className="perf-stat">
           <span className="muted">Patrimônio</span>

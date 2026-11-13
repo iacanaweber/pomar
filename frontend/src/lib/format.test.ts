@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { brToISO, isoToBR, money, num, parseBRL, pct, pctPts, signedPct, signedPp } from "./format";
+import {
+  brToISO,
+  duracao,
+  isoToBR,
+  money,
+  num,
+  parseBRL,
+  pct,
+  pctPts,
+  signedPct,
+  signedPp,
+} from "./format";
 
 describe("separador decimal — tudo vírgula, sempre", () => {
   // O bug: `pct` devolvia ponto e sete componentes escreveram a própria cópia com
@@ -97,5 +108,14 @@ describe("datas brasileiras", () => {
 
   it("isoToBR faz a volta", () => {
     expect(isoToBR("2026-07-03")).toBe("03/07/2026");
+  });
+});
+
+describe("duracao: o rótulo do retorno do período", () => {
+  it("conta semanas a partir de sete dias, e dias abaixo disso", () => {
+    expect(duracao(49)).toBe("7 semanas");
+    expect(duracao(7)).toBe("1 semana");
+    expect(duracao(5)).toBe("5 dias");
+    expect(duracao(1)).toBe("1 dia");
   });
 });

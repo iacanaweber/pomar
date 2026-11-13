@@ -1626,13 +1626,33 @@ export interface components {
        * @description TWR acumulado da janela (fração).
        */
       twr?: number | null;
-      /** Twr Annualized */
+      /**
+       * Twr Annualized
+       * @description TWR anualizado. Só com um ano ou mais de série; antes, None.
+       */
       twr_annualized?: number | null;
       /**
        * Xirr
-       * @description Retorno ponderado pelo dinheiro, anualizado (fração).
+       * @description Retorno ponderado pelo dinheiro, anualizado (fração). Só com um ano ou mais de série; antes, None.
        */
       xirr?: number | null;
+      /**
+       * Xirr Period
+       * @description Retorno ponderado pelo dinheiro DO PERÍODO, sem anualizar (fração).
+       */
+      xirr_period?: number | null;
+      /**
+       * Xirr Ambiguous
+       * @description Mais de uma taxa zera o valor presente dos fluxos; a devolvida é a menor.
+       * @default false
+       */
+      xirr_ambiguous: boolean;
+      /**
+       * Days
+       * @description Dias corridos entre o primeiro e o último ponto.
+       * @default 0
+       */
+      days: number;
       /**
        * Invested
        * @description Aportes líquidos no período (BRL).

@@ -1387,6 +1387,28 @@ def test_performance_devolve_twr_e_xirr_separados(authed_client, monkeypatch):
     assert d["current_value"] == 11_025.0
 
 
+def test_performance_nao_anualiza_serie_curta(authed_client, monkeypatch):
+    """Oito pontos em 49 dias, janela de 12 meses pedida: nada sai anualizado, o retorno
+    do dinheiro vem como o do período, e a tela é avisada de que a série é mais curta
+    que a janela."""
+    from datetime import date, timedelta
+    c = authed_client
+    hoje = date.today()
+    ultimo_domingo = hoje - timedelta(days=(hoje.isoweekday() % 7) or 7)
+    domingos = [ultimo_domingo - timedelta(weeks=k) for k in range(7, -1, -1)]
+    _semear_serie(c, monkeypatch, [
+        (d.isoformat(), 10_000.0 * 1.01 ** i, []) for i, d in enumerate(domingos)
+    ])
+    d = c.get("/api/performance?window=12m").json()
+    assert d["days"] == 49
+    assert d["twr"] == pytest.approx(1.01 ** 7 - 1, abs=1e-6)
+    assert d["twr_annualized"] is None
+    assert d["xirr"] is None
+    assert d["xirr_period"] == pytest.approx(1.01 ** 7 - 1, abs=1e-5)
+    assert d["xirr_ambiguous"] is False
+    assert any("12 meses" in w and "7 semanas" in w for w in d["warnings"])
+
+
 def test_performance_avisa_com_menos_de_quatro_pontos(authed_client, monkeypatch):
     c = authed_client
     _semear_serie(c, monkeypatch, [("2026-05-11", 10_000.0, []), ("2026-05-18", 10_100.0, [])])
