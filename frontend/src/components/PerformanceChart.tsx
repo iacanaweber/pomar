@@ -318,8 +318,8 @@ export function PerformanceChart({
                   <circle
                     key={`${p.week_of}-est`}
                     cx={x(i)}
-                    cy={H - MB + 8}
-                    r={4}
+                    cy={H - MB + 7}
+                    r={3.5}
                     className="perf-est"
                   />
                 ) : null,
