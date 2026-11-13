@@ -9,14 +9,19 @@ from app.services import reserve as r
 # --- piso corrigido ---
 
 def test_sem_indice_o_piso_e_o_nominal():
-    assert r.corrected_floor(30_000.0) == {"amount": 30_000.0, "index": "none", "available": True}
+    assert r.corrected_floor(30_000.0) == {
+        "amount": 30_000.0, "index": "none", "available": True, "through": None, "stale": False,
+    }
 
 
 def test_ipca_corrige_o_piso():
     """Um piso nominal encolhe sozinho: a correção é o que impede R$30.000 de virarem
     R$19.000 de poder de compra em dez anos sem a tela avisar."""
-    out = r.corrected_floor(30_000.0, "ipca", 1.0912)
-    assert out == {"amount": 32_736.0, "index": "ipca", "available": True}
+    out = r.corrected_floor(30_000.0, "ipca", 1.0912, through="2026-09")
+    assert out == {
+        "amount": 32_736.0, "index": "ipca", "available": True,
+        "through": "2026-09", "stale": False,
+    }
 
 
 def test_falha_do_ipca_cai_no_nominal_e_avisa():

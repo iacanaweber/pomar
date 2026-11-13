@@ -124,6 +124,12 @@ class ReserveSuggestion(BaseModel):
     floor_index_available: bool = Field(
         True, description="False quando o IPCA não veio e o piso exibido é o nominal."
     )
+    floor_index_through: Optional[str] = Field(
+        None, description="Último mês do IPCA aplicado ao piso ('yyyy-mm')."
+    )
+    floor_index_stale: bool = Field(
+        False, description="O IPCA do piso veio do último valor salvo (Banco Central fora do ar)."
+    )
     note: str = Field("O piso da reserva é coberto antes de qualquer compra.")
 
 

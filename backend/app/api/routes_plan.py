@@ -29,7 +29,7 @@ from app.models.plan import (
 )
 from app.models.portfolio import Allocations, Portfolio
 from app.repositories import fixed_income_repo, labels_repo, plans_repo, preferences_repo
-from app.util import from_cents, to_cents
+from app.util import from_cents, month_br, to_cents
 from app.data.labels_seed import NO_INDEXER_CODE, NO_INDEXER_NAME
 from app.services import cascade
 from app.services import exposure as exposure_svc
@@ -289,10 +289,15 @@ async def plan(req: PlanRequest) -> PlanResponse:
             )
             liquid_reserve = 0.0
 
-    floor = await resolve_floor(prefs, liquid_reserve, get_sgs(), floor_nominal)
+    floor = await resolve_floor(prefs, liquid_reserve, get_sgs(), floor_nominal, db=get_db())
     if floor_nominal > 0 and not floor["index_available"]:
         warnings.append(
             "IPCA indisponível. Piso da reserva no valor nominal."
+        )
+    elif floor_nominal > 0 and floor["index_stale"]:
+        ate = f", até {month_br(floor['index_through'])}" if floor["index_through"] else ""
+        warnings.append(
+            f"Banco Central fora do ar agora: piso corrigido com o IPCA salvo{ate}."
         )
     # 6b) CASCATA: piso → peso da classe RENDA_FIXA → renda variável.
     # A base dos alvos em R$ passa a incluir a renda fixa que conta na carteira: enquanto
@@ -652,6 +657,8 @@ async def plan(req: PlanRequest) -> PlanResponse:
             floor_date=floor["floor_date"],
             floor_index=floor["index"],
             floor_index_available=floor["index_available"],
+            floor_index_through=floor["index_through"],
+            floor_index_stale=floor["index_stale"],
         )
 
     # compras primeiro (maior valor no topo); depois o resto, ordenado pelo desconto sobre

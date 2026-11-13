@@ -103,10 +103,21 @@ export interface WatchlistItem {
   valid: number;
 }
 
+/** Captura semanal em dia? Só datas e flags: `/health` é rota aberta. */
+export interface WeeklyCaptureStatus {
+  last_week_of: string | null;
+  last_week_end: string | null;
+  captured_at: string | null;
+  expected_week_end: string;
+  capture_overdue: boolean;
+}
+
 export interface HealthStatus {
   status?: string;
   ghostfolio: boolean;
   brapi: boolean;
+  /** `null` quando o status da captura não pôde ser lido. */
+  weekly?: WeeklyCaptureStatus | null;
 }
 
 export interface AuthStatus {

@@ -67,3 +67,78 @@ async def test_sem_override_a_cascata_antiga_continua(monkeypatch):
     monkeypatch.setattr("app.services.classify.statusinvest.classify", sem_resposta)
     assert await classify_ticker("ZZZZ11", Cache(), "ETF", {"OUTRO11": "RENDA_FIXA"}) == "ETF"
     assert await classify_ticker("FOOB34", Cache(), None, None) == "BDR"
+
+
+# --- StatusInvest fora do ar: vale a última classe conhecida ---
+
+class _Resp:
+    def __init__(self, status=200, body=None, json_error=False):
+        self.status_code, self._body, self._json_error = status, body, json_error
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            import httpx
+            raise httpx.HTTPStatusError("erro", request=None, response=None)
+
+    def json(self):
+        if self._json_error:
+            raise ValueError("não é JSON")
+        return self._body
+
+
+def _status_invest(monkeypatch, resp):
+    """Troca o httpx do provedor por um cliente que devolve `resp`."""
+    class _Client:
+        def __init__(self, *a, **k): pass
+        async def __aenter__(self): return self
+        async def __aexit__(self, *a): return False
+        async def get(self, *a, **k): return resp
+
+    monkeypatch.setattr("app.providers.statusinvest.httpx.AsyncClient", _Client)
+
+
+def _cache_com_classe_vencida(ticker, cls):
+    """Cache em memória cuja classe já expirou: `get` não acha, `get_stale` acha."""
+    from app.cache.store import Cache
+    c = Cache()
+    c.set(f"statusinvest:class:{ticker}", cls, ttl=-1)
+    assert c.get(f"statusinvest:class:{ticker}") is None
+    return c
+
+
+async def test_bloqueio_403_usa_a_classe_vencida(monkeypatch):
+    from app.providers import statusinvest
+    _status_invest(monkeypatch, _Resp(status=403, json_error=True))
+    cache = _cache_com_classe_vencida("MUND11", "ETF")
+    assert await statusinvest.classify("MUND11", cache) == "ETF"
+
+
+async def test_resposta_200_fora_do_formato_nao_apaga_a_classe(monkeypatch):
+    from app.providers import statusinvest
+    _status_invest(monkeypatch, _Resp(body={"erro": "bloqueado"}))
+    cache = _cache_com_classe_vencida("MUND11", "ETF")
+    assert await statusinvest.classify("MUND11", cache) == "ETF"
+    assert cache.get_stale("statusinvest:class:MUND11") == "ETF"
+
+
+async def test_busca_vazia_nao_apaga_classe_conhecida(monkeypatch):
+    from app.providers import statusinvest
+    _status_invest(monkeypatch, _Resp(body=[]))
+    cache = _cache_com_classe_vencida("MUND11", "ETF")
+    assert await statusinvest.classify("MUND11", cache) == "ETF"
+
+
+async def test_sem_classe_conhecida_a_falha_devolve_none(monkeypatch):
+    from app.cache.store import Cache
+    from app.providers import statusinvest
+    _status_invest(monkeypatch, _Resp(status=403, json_error=True))
+    assert await statusinvest.classify("MUND11", Cache()) is None
+
+
+async def test_busca_que_acha_o_ticker_grava_a_classe(monkeypatch):
+    from app.cache.store import Cache
+    from app.providers import statusinvest
+    _status_invest(monkeypatch, _Resp(body=[{"code": "MUND11", "url": "/etfs/mund11"}]))
+    cache = Cache()
+    assert await statusinvest.classify("MUND11", cache) == "ETF"
+    assert cache.get("statusinvest:class:MUND11") == "ETF"

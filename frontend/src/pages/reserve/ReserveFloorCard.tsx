@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MutationError } from "../../components/MutationError";
 import { usePreferences, useSavePreferences } from "../../api/queries";
 import type { FloorStatus } from "../../types";
-import { brToISO, isoToBR, money, parseBRL, todayBR } from "../../lib/format";
+import { brToISO, isoToBR, money, monthBR, parseBRL, todayBR } from "../../lib/format";
 import { Tooltip } from "../../components/Tooltip";
 
 /** Piso da reserva: o mínimo que fica em renda fixa de RESGATE IMEDIATO.
@@ -157,8 +157,20 @@ export function ReserveFloorCard({ floor }: { floor: FloorStatus | null | undefi
       </p>
       {corrigido && (
         <p className="muted fine-print flush">
-          Nominal {money(floor.floor_nominal)}, corrigido pelo IPCA desde{" "}
-          {floor.floor_date ? isoToBR(floor.floor_date) : "—"}.
+          {floor.index_through
+            ? `Nominal ${money(floor.floor_nominal)}, corrigido pelo IPCA de ${
+                floor.floor_date ? isoToBR(floor.floor_date) : "—"
+              } até ${monthBR(floor.index_through)}.`
+            : `Nominal ${money(floor.floor_nominal)}. Nenhum IPCA fechado desde a data-base: ainda sem correção.`}
+        </p>
+      )}
+      {corrigido && floor.index_stale && (
+        <p className="muted fine-print flush">
+          {floor.index_through
+            ? `Banco Central fora do ar agora: piso corrigido com o IPCA salvo, até ${monthBR(
+                floor.index_through,
+              )}.`
+            : "Banco Central fora do ar agora; nenhum IPCA salvo depois da data-base."}
         </p>
       )}
       {floor.index === "ipca" && !floor.index_available && (

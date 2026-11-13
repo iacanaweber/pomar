@@ -41,6 +41,27 @@ export function duracao(days: number): string {
   return `${semanas} semana${semanas === 1 ? "" : "s"}`;
 }
 
+const MESES_BR = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+];
+
+/** "2026-09" -> "set/2026", a forma curta de mês da tela. */
+export function monthBR(yyyyMm: string): string {
+  const [ano, mes] = yyyyMm.slice(0, 7).split("-");
+  return `${MESES_BR[Number(mes) - 1]}/${ano}`;
+}
+
 /** Diferença em pontos percentuais -> "+2,3 p.p.". Entrada já em p.p. */
 export function signedPp(value: number, digits = 1): string {
   return `${withSign(value, digits)} p.p.`;

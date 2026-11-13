@@ -119,8 +119,10 @@ está preso é exatamente a falha que a reserva existe para evitar.
 **Correção pelo IPCA (opcional).** Um piso nominal encolhe: a 4,5% ao ano, R$ 30.000 valem o
 equivalente a ~R$ 19.000 em dez anos, e o número na tela nunca avisa. Ligando a correção, o
 piso sobe alguns reais por mês (e o plano pede aportes residuais na renda fixa de vez em
-quando — é o comportamento correto). Falha do Banco Central não quebra a tela: vale o nominal,
-com aviso.
+quando — é o comportamento correto). Falha do Banco Central não quebra a tela: cada IPCA lido
+fica salvo mês a mês no banco, e quando o Banco Central não responde o piso é corrigido pelo
+último valor salvo, com a tela dizendo até que mês ele vai. Só sem nada salvo o piso volta ao
+nominal, com aviso.
 
 ### Ordem de prioridade do aporte
 
@@ -190,6 +192,11 @@ domingo, então a captura não é um alarme que se perde: no boot e a cada 6 hor
 pergunta "a semana corrente já foi gravada?" — e a resposta é idempotente. Captura fora da
 janela é marcada como atrasada, e **semana perdida vira lacuna**, nunca valor inventado
 com o preço de hoje. Com menos de quatro pontos a tela mostra tabela em vez de gráfico.
+
+Sem o Ghostfolio a semana **não é gravada**: a renda variável entraria como zero e a série
+congelaria uma queda falsa do tamanho da bolsa. A semana fica em aberto para a próxima
+tentativa, e se o domingo passar da janela sem captura, a Carteira e o Plantar avisam que
+ela está atrasada.
 
 ---
 

@@ -3,6 +3,7 @@ import {
   brToISO,
   duracao,
   isoToBR,
+  monthBR,
   money,
   num,
   parseBRL,
@@ -117,5 +118,12 @@ describe("duracao: o rótulo do retorno do período", () => {
     expect(duracao(7)).toBe("1 semana");
     expect(duracao(5)).toBe("5 dias");
     expect(duracao(1)).toBe("1 dia");
+  });
+});
+
+describe("monthBR", () => {
+  it("abrevia o mês em português", () => {
+    expect(monthBR("2026-09")).toBe("set/2026");
+    expect(monthBR("2027-01")).toBe("jan/2027");
   });
 });

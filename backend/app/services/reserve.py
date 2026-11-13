@@ -37,19 +37,25 @@ from app.util import from_cents, to_cents
 
 
 def corrected_floor(
-    nominal: float, index: str = "none", ipca_factor: Optional[float] = None
+    nominal: float, index: str = "none", ipca_factor: Optional[float] = None,
+    through: Optional[str] = None, stale: bool = False,
 ) -> Dict[str, Any]:
-    """Piso efetivo em R$. Devolve também se a correção pedida estava disponível."""
+    """Piso efetivo em R$. Devolve também se a correção pedida estava disponível, até que
+    mês o IPCA foi aplicado e se ele veio do último valor SALVO (Banco Central fora do ar)."""
     base = max(0.0, float(nominal or 0.0))
     if index != "ipca":
-        return {"amount": round(base, 2), "index": index or "none", "available": True}
+        return {"amount": round(base, 2), "index": index or "none", "available": True,
+                "through": None, "stale": False}
     if ipca_factor is None or ipca_factor <= 0:
         # Sem o IPCA, o piso nominal é a resposta honesta — e a tela precisa dizer isso.
-        return {"amount": round(base, 2), "index": "ipca", "available": False}
+        return {"amount": round(base, 2), "index": "ipca", "available": False,
+                "through": None, "stale": False}
     return {
         "amount": from_cents(to_cents(base * float(ipca_factor))),
         "index": "ipca",
         "available": True,
+        "through": through,
+        "stale": bool(stale),
     }
 
 
@@ -59,13 +65,15 @@ def floor_status(
     index: str = "none",
     ipca_factor: Optional[float] = None,
     floor_date: Optional[str] = None,
+    index_through: Optional[str] = None,
+    index_stale: bool = False,
 ) -> Dict[str, Any]:
     """Status do piso: nominal, corrigido, reserva líquida, déficit e fração preenchida.
 
     `pct_filled` é 1.0 quando não há piso configurado — sem alvo não há o que preencher, e
     devolver 0 faria a barra da tela acusar uma falta que não existe.
     """
-    floor = corrected_floor(floor_nominal, index, ipca_factor)
+    floor = corrected_floor(floor_nominal, index, ipca_factor, index_through, index_stale)
     alvo = to_cents(floor["amount"])
     atual = to_cents(max(0.0, liquid_reserve))
     deficit = max(0, alvo - atual)
@@ -75,6 +83,8 @@ def floor_status(
         "floor_date": floor_date,
         "index": floor["index"],
         "index_available": floor["available"],
+        "index_through": floor["through"],
+        "index_stale": floor["stale"],
         "liquid_reserve": from_cents(atual),
         "deficit": from_cents(deficit),
         "pct_filled": round(min(1.0, atual / alvo), 4) if alvo > 0 else 1.0,

@@ -375,6 +375,15 @@ class _StubSgs:
         """None simula o SGS fora do ar — o piso tem de cair no nominal, não estourar."""
         return self._ipca
 
+    async def series_range(self, code, start, end=None):
+        """Um mês fechado depois da data-base, com a variação que dá o fator pedido."""
+        if self._ipca is None:
+            return None
+        from datetime import date
+        seguinte = date(start.year + 1, 1, 1) if start.month == 12 else date(
+            start.year, start.month + 1, 1)
+        return [{"date": seguinte, "value": (self._ipca - 1.0) * 100.0}]
+
 
 def test_asset_detail_returns_factual_analysis(authed_client, monkeypatch):
     """/asset devolve a leitura factual (teto, consistência, flags) — sem nota nem ranking."""

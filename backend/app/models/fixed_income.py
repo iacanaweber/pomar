@@ -147,6 +147,12 @@ class FloorStatus(BaseModel):
     floor_date: Optional[str] = None
     index: str = "none"
     index_available: bool = True
+    index_through: Optional[str] = Field(
+        None, description="Último mês do IPCA aplicado ('yyyy-mm'); None sem mês fechado."
+    )
+    index_stale: bool = Field(
+        False, description="O IPCA veio do último valor salvo: o Banco Central não respondeu."
+    )
     liquid_reserve: float = 0.0
     deficit: float = 0.0
     pct_filled: float = 1.0

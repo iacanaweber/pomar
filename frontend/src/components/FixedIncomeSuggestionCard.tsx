@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { FixedIncomeSuggestion, ReserveSuggestion } from "../types";
-import { money, num, pct } from "../lib/format";
+import { money, monthBR, num, pct } from "../lib/format";
 import { useComprasFeitas } from "../hooks/useComprasFeitas";
 import { Tooltip } from "./Tooltip";
 import { Icon } from "./Icon";
@@ -51,7 +51,12 @@ function FloorBar({ reserve, currency }: { reserve: ReserveSuggestion; currency:
         <span className="goal-bar-label">
           Piso: {money(reserve.current_amount ?? 0, currency)} de{" "}
           {money(reserve.target_amount ?? 0, currency)} · {filled}%
-          {corrigido && " (corrigido pelo IPCA)"}
+          {corrigido &&
+            (reserve.floor_index_through
+              ? ` (corrigido pelo IPCA até ${monthBR(reserve.floor_index_through)}${
+                  reserve.floor_index_stale ? ", valor salvo" : ""
+                })`
+              : " (sem IPCA fechado desde a data-base)")}
           {reserve.floor_index === "ipca" &&
             !reserve.floor_index_available &&
             " (IPCA indisponível, valor nominal)"}

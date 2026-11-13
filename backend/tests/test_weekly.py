@@ -121,6 +121,48 @@ async def test_dividendo_e_creditado_como_retorno(db, monkeypatch):
     assert r["twr_period"] == pytest.approx(0.0, abs=1e-9)
 
 
+async def test_ghostfolio_fora_do_ar_nao_grava_queda_falsa(db, monkeypatch):
+    """Sem a carteira, a renda variável entraria como zero e o ponto congelaria uma queda
+    do tamanho da bolsa. A semana fica em aberto para a próxima tentativa."""
+    from app.repositories import fixed_income_repo
+
+    conta = await fixed_income_repo.create_account(db, "Caixinha", counts_in_portfolio=True)
+    await fixed_income_repo.add_entry(db, conta, "balance", 5_000.0, "2026-05-01")
+
+    async def fora_do_ar(gf, cache, overrides=None):
+        raise RuntimeError("sem rede")
+
+    monkeypatch.setattr("app.services.portfolio_service.get_enriched_portfolio", fora_do_ar)
+    r = await weekly.capture_week(db, _Ghostfolio(), cache=None, when=D("2026-05-11"))
+    assert r["saved"] is False and r["reason"] == "Ghostfolio indisponível"
+    assert await weekly_repo.last_week(db) is None
+
+
+# --- captura atrasada ---
+
+def test_captura_em_dia_nao_e_atrasada():
+    ultima = {"week_of": "2026-W19", "week_end": "2026-05-10", "captured_at": "x"}
+    st = weekly.capture_status(ultima, D("2026-05-16"))  # sábado: domingo esperado é 10/05
+    assert st["expected_week_end"] == "2026-05-10" and st["capture_overdue"] is False
+
+
+def test_domingo_ainda_nao_capturado_dentro_da_janela_nao_e_atraso():
+    ultima = {"week_of": "2026-W19", "week_end": "2026-05-10", "captured_at": "x"}
+    assert weekly.capture_status(ultima, D("2026-05-17"))["capture_overdue"] is False
+    assert weekly.capture_status(ultima, D("2026-05-19"))["capture_overdue"] is False
+
+
+def test_passada_a_janela_a_captura_esta_atrasada():
+    ultima = {"week_of": "2026-W19", "week_end": "2026-05-10", "captured_at": "x"}
+    st = weekly.capture_status(ultima, D("2026-05-20"))
+    assert st["capture_overdue"] is True
+    assert st["last_week_end"] == "2026-05-10" and st["expected_week_end"] == "2026-05-17"
+
+
+def test_sem_serie_nao_ha_atraso():
+    assert weekly.capture_status(None, D("2026-05-20"))["capture_overdue"] is False
+
+
 async def test_ghostfolio_sem_transacoes_avisa_em_vez_de_calar(db, monkeypatch):
     """Um aporte não neutralizado superestima o retorno; o app precisa dizer isso."""
     await _captura(db, monkeypatch, total=10_000.0, quando=D("2026-05-11"))

@@ -30,7 +30,7 @@ async def test_migrations_create_tables(db):
     names = {r["name"] for r in rows}
     assert {
         "preferences", "watchlist", "scenarios", "plan_history", "alerts",
-        "fixed_income_accounts", "fixed_income_entries", "portfolio_snapshots",
+        "fixed_income_accounts", "fixed_income_entries", "portfolio_snapshots", "last_known",
     } <= names
     # v12 derrubou o "já comprei": era registro paralelo de ordens que nenhum outro
     # módulo lia, e o Ghostfolio é a fonte autoritativa da renda variável.

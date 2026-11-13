@@ -15,6 +15,9 @@ from app.cache.store import Cache
 
 _TTL = 86400  # 24h
 _CLASS_TTL = 7 * 86400  # 7 dias (tipo do ativo muda raramente)
+# A cópia de reserva da classe vive um ano: ETF não vira ação, e perder a classe num dia em
+# que o StatusInvest cai reclassificava ETFs como STOCK pela heurística na hora.
+_CLASS_STALE_TTL = 365 * 86400
 _WINDOW = 5  # anos completos considerados (média de Bazin / consistência)
 _UA = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -118,15 +121,26 @@ async def classify(ticker: str, cache: Cache) -> str | None:
             resp = await client.get(
                 "https://statusinvest.com.br/home/mainsearchquery", params={"q": ticker}
             )
-            items = resp.json()
-        if isinstance(items, list):
-            for it in items:
-                if str(it.get("code", "")).upper() == ticker.upper():
-                    cls = _url_to_class(it.get("url", ""))
-                    break
+        resp.raise_for_status()
+        items = resp.json()
+        # 200 com corpo que não é a lista de busca (página de bloqueio, JSON de erro) é
+        # falha, não "ativo não encontrado": gravar "" aqui apagaria a classe conhecida
+        # por sete dias.
+        if not isinstance(items, list):
+            raise ValueError("resposta fora do formato da busca")
+        for it in items:
+            if str(it.get("code", "")).upper() == ticker.upper():
+                cls = _url_to_class(it.get("url", ""))
+                break
     except Exception:
-        return None
-    cache.set(key, cls, _CLASS_TTL)
+        # Provedor fora do ar ou bloqueando: vale a última classe conhecida. Sem ela, a
+        # cascata de `classify_ticker` segue para a watchlist e a heurística.
+        return cache.get_stale(key) or None
+    if not cls and cache.get_stale(key):
+        # A busca respondeu, mas sem o ticker: uma classe já conhecida não é apagada por
+        # uma resposta vazia, que no StatusInvest acontece em instabilidade.
+        return cache.get_stale(key)
+    cache.set(key, cls, _CLASS_TTL, stale_ttl=_CLASS_STALE_TTL)
     return cls or None
 
 

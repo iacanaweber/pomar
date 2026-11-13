@@ -27,6 +27,7 @@ from app.repositories.db import Database
 from app.services import benchmarks as bm
 from app.services import fixed_income as fi
 from app.services import twr
+from app.services.reserve_service import remember_ipca
 from app.util import from_cents, to_cents
 
 log = logging.getLogger("pomar.weekly")
@@ -47,7 +48,7 @@ async def _portfolio_value(ghostfolio, cache, db: Database) -> Dict[str, Any]:
     não zera a renda fixa — e é dito no retorno, não engolido."""
     from app.services.portfolio_service import get_enriched_portfolio
 
-    rv, avisos, posicoes = 0.0, [], []
+    rv, avisos, posicoes, rv_ok = 0.0, [], [], True
     try:
         overrides = await labels_repo.bucket_overrides(db)
         pf = await get_enriched_portfolio(ghostfolio, cache, overrides)
@@ -55,6 +56,7 @@ async def _portfolio_value(ghostfolio, cache, db: Database) -> Dict[str, Any]:
         posicoes = [{"ticker": p.ticker, "value": p.value, "class": p.asset_class}
                     for p in pf.positions]
     except Exception as exc:  # noqa: BLE001
+        rv_ok = False
         avisos.append(f"Ghostfolio indisponível ({exc}).")
 
     contas = [a for a in await fixed_income_repo.balances(db) if fi.counts_in_portfolio(a)]
@@ -65,6 +67,7 @@ async def _portfolio_value(ghostfolio, cache, db: Database) -> Dict[str, Any]:
         "total": from_cents(to_cents(rv) + to_cents(rf)),
         "posicoes": posicoes,
         "avisos": avisos,
+        "rv_ok": rv_ok,
     }
 
 
@@ -128,6 +131,10 @@ async def collect_benchmarks(db: Database, brapi, sgs, when: date) -> Dict[str, 
             if not obs:
                 falhas.append(code)
                 continue
+            if code == "IPCA":
+                # Mantém a série salva do piso em dia mesmo sem ninguém abrir a Reserva:
+                # é ela que vale quando o Banco Central cai.
+                await remember_ipca(db, obs)
             for ponto in bm.accumulate(obs):
                 await weekly_repo.save_level(db, code, ponto["date"], ponto["level"],
                                              bm.BENCHMARKS[code]["source"])
@@ -176,6 +183,13 @@ async def capture_week(
 
     valores = await _portfolio_value(ghostfolio, cache, db)
     avisos = list(valores["avisos"])
+    # Sem o Ghostfolio a renda variável entraria como ZERO: o ponto mostraria uma queda
+    # do tamanho da bolsa inteira, e a série é congelada, então a queda falsa ficaria
+    # para sempre. Não gravar deixa a semana em aberto; o agendador tenta de novo a cada
+    # 6 horas, e se o domingo passar sem captura a tela avisa que ela está atrasada.
+    if not valores["rv_ok"]:
+        return {"saved": False, "week_of": chave, "reason": "Ghostfolio indisponível",
+                "warnings": avisos}
     if valores["total"] <= 0:
         return {"saved": False, "week_of": chave, "reason": "patrimônio zerado",
                 "warnings": avisos}
@@ -240,6 +254,33 @@ async def catch_up(db: Database, ghostfolio, cache, brapi=None, sgs=None) -> Dic
     if resultado.get("saved"):
         log.info("snapshot semanal gravado: %s", resultado["week_of"])
     return resultado
+
+
+def capture_status(last: Optional[Dict[str, Any]], hoje: date) -> Dict[str, Any]:
+    """A captura da semana está em dia? Só datas e flags, nunca valores.
+
+    A semana esperada é a do domingo fechado mais recente (o próprio hoje, se for
+    domingo). Atrasada é quando ela não foi gravada e já passou da janela em que uma
+    captura ainda conta como no prazo (`ON_TIME_DAYS`). Sem série, não há atraso: o
+    primeiro ponto ainda vai nascer.
+    """
+    esperado = twr.week_end(hoje)
+    if esperado > hoje:
+        esperado -= timedelta(days=7)
+    out: Dict[str, Any] = {
+        "last_week_of": None, "last_week_end": None, "captured_at": None,
+        "expected_week_end": esperado.isoformat(), "capture_overdue": False,
+    }
+    if not last:
+        return out
+    ultimo = date.fromisoformat(str(last["week_end"])[:10])
+    out.update({
+        "last_week_of": last.get("week_of"),
+        "last_week_end": ultimo.isoformat(),
+        "captured_at": last.get("captured_at"),
+        "capture_overdue": ultimo < esperado and (hoje - esperado).days > ON_TIME_DAYS,
+    })
+    return out
 
 
 def gaps(weeks: List[Dict[str, Any]]) -> List[str]:

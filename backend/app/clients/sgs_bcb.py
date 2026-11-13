@@ -11,7 +11,7 @@ Séries (verificadas ao vivo): 12 = CDI %/dia útil; 1178 = Selic anualizada bas
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -25,6 +25,45 @@ _RANGE = (
 )
 
 IPCA_SERIES = 433
+
+
+def ipca_factor_from(monthly: Dict[str, float], start: date) -> Optional[Dict[str, Any]]:
+    """Fator acumulado do IPCA desde `start`, a partir das variações mensais conhecidas.
+
+    `monthly` é `{'yyyy-mm': variação % do mês}`. Devolve `{'factor', 'through'}`, onde
+    `through` é o último mês aplicado (`None` quando nenhum mês fechou desde a data-base, e
+    aí o fator é 1,0), ou `None` quando falta um mês no meio.
+
+    Mesma convenção de sempre: conta só os meses FECHADOS DEPOIS do mês da data-base. O
+    IPCA de um mês mede o mês inteiro, e incluir o mês da data-base corrigiria por um
+    período que ainda não tinha começado.
+
+    **Buraco devolve None, não um fator menor.** A série salva só cobre os meses lidos
+    desde a data-base em vigor; se a data-base recuar, os meses anteriores não estão lá, e
+    multiplicar o que existe daria um piso corrigido a menos sem aviso. Melhor dizer que a
+    correção está indisponível.
+    """
+    base = f"{start.year:04d}-{start.month:02d}"
+    meses = sorted(m for m in monthly if m > base)
+    if not meses:
+        return {"factor": 1.0, "through": None}
+    ano, mes = start.year, start.month
+    factor = 1.0
+    while True:
+        ano, mes = (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+        chave = f"{ano:04d}-{mes:02d}"
+        if chave > meses[-1]:
+            break
+        if chave not in monthly:
+            return None
+        factor *= 1.0 + float(monthly[chave]) / 100.0
+    return {"factor": round(factor, 8), "through": meses[-1]}
+
+
+def monthly_from(obs: List[dict]) -> Dict[str, float]:
+    """Observações do SGS (`[{'date', 'value'}]`) -> `{'yyyy-mm': valor}`. O SGS data a
+    variação mensal do IPCA no dia 1º do mês a que ela se refere."""
+    return {o["date"].strftime("%Y-%m"): float(o["value"]) for o in obs}
 
 
 def _br_date(d: date) -> str:
@@ -124,17 +163,12 @@ class SgsClient:
     async def ipca_factor_since(self, start: date) -> Optional[float]:
         """Fator acumulado do IPCA desde `start` (1.0 = sem correção). `None` se indisponível.
 
-        Convenção: conta só os meses FECHADOS DEPOIS do mês da data-base. O IPCA de um mês
-        mede o mês inteiro; incluir o mês da data-base corrigiria por um período que ainda
-        não tinha começado. Errar para menos é o lado certo de errar num piso de reserva.
+        A convenção dos meses fechados mora em `ipca_factor_from`. Quem precisa do último
+        valor salvo quando o Banco Central cai é `reserve_service.ipca_correction`; este
+        cliente só fala com a rede e com o cache.
         """
         obs = await self.series_range(IPCA_SERIES, start)
         if obs is None:
             return None
-        factor = 1.0
-        for o in obs:
-            d = o["date"]
-            if (d.year, d.month) <= (start.year, start.month):
-                continue
-            factor *= 1.0 + o["value"] / 100.0
-        return round(factor, 8)
+        res = ipca_factor_from(monthly_from(obs), start)
+        return res["factor"] if res else None

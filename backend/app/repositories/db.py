@@ -307,6 +307,28 @@ _MIGRATIONS: list[tuple[int, str]] = [
         DROP TABLE IF EXISTS executed_orders;
         """,
     ),
+    (
+        13,
+        # v13: último valor conhecido de uma fonte externa, para quando ela cair.
+        #
+        # O cache tem cópia "stale", mas ela não basta para o que não pode sumir: a chave do
+        # IPCA no cache leva o MÊS corrente, então no dia 1º a cópia antiga fica
+        # inalcançável e o piso da reserva voltava ao valor nominal, menor que o devido,
+        # justamente o lado arriscado num piso de emergência. A `benchmark_series` também
+        # não serve: guarda NÍVEIS rebaseados a cada ano, não a variação de cada mês.
+        #
+        # Uma linha por chave, sobrescrita a cada leitura bem-sucedida. É dado de
+        # conveniência, não fonte da verdade: perder a tabela só devolve o comportamento
+        # antigo.
+        """
+        CREATE TABLE IF NOT EXISTS last_known (
+            key        TEXT PRIMARY KEY,
+            value_json TEXT NOT NULL,
+            as_of      TEXT NOT NULL,
+            source     TEXT
+        );
+        """,
+    ),
 ]
 
 

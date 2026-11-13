@@ -15,6 +15,7 @@ import { money, pct, signedPp } from "../lib/format";
 import { categoricalHue } from "../lib/viz";
 import { PortfolioVsTarget } from "../components/PortfolioVsTarget";
 import { HojeVsAlvo } from "../components/HojeVsAlvo";
+import { HealthBanner } from "../components/HealthBanner";
 import { PerformanceChart } from "../components/PerformanceChart";
 import { buildComparison } from "../lib/comparison";
 import { Icon } from "../components/Icon";
@@ -186,6 +187,8 @@ export function PortfolioPage() {
 
   return (
     <main className="page">
+      {/* A curva de rendimento mora aqui: é nesta tela que a captura atrasada importa. */}
+      <HealthBanner />
       <h1 className="page-title">Carteira</h1>
       <div className="pf-summary">
         <span className="muted">Patrimônio total</span>

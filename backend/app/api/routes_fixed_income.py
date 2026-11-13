@@ -60,7 +60,7 @@ async def fixed_income_summary(include_archived: bool = False) -> FixedIncomeSum
     ganho = sum(to_cents(s.history_yield_gain or 0.0) for s in ativas)
 
     prefs = await preferences_repo.get(db, get_settings())
-    piso = await resolve_floor(prefs, from_cents(liquida), get_sgs())
+    piso = await resolve_floor(prefs, from_cents(liquida), get_sgs(), db=db)
     return FixedIncomeSummary(
         accounts=summaries,
         total_balance=from_cents(total),

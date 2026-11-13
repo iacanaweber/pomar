@@ -51,3 +51,12 @@ def to_cents(value: float | int | None) -> int:
 def from_cents(cents: int) -> float:
     """Centavos inteiros -> reais, arredondado a 2 casas (a borda do Pydantic)."""
     return round(cents / 100.0, 2)
+
+
+_MESES_BR = ("jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez")
+
+
+def month_br(yyyy_mm: str) -> str:
+    """'2026-09' -> 'set/2026', a forma curta de mês que a tela usa."""
+    ano, mes = str(yyyy_mm)[:7].split("-")
+    return f"{_MESES_BR[int(mes) - 1]}/{ano}"

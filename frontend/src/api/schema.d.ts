@@ -62,7 +62,13 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Health */
+    /**
+     * Health
+     * @description Saúde das fontes e da captura semanal.
+     *
+     *     A rota é aberta (sem login), por isso a captura entra só com datas e flags: quando
+     *     foi a última semana gravada e se a corrente está atrasada. Nenhum valor da carteira.
+     */
     get: operations["health_api_health_get"];
     put?: never;
     post?: never;
@@ -1251,6 +1257,17 @@ export interface components {
        */
       index_available: boolean;
       /**
+       * Index Through
+       * @description Último mês do IPCA aplicado ('yyyy-mm'); None sem mês fechado.
+       */
+      index_through?: string | null;
+      /**
+       * Index Stale
+       * @description O IPCA veio do último valor salvo: o Banco Central não respondeu.
+       * @default false
+       */
+      index_stale: boolean;
+      /**
        * Liquid Reserve
        * @default 0
        */
@@ -2160,6 +2177,17 @@ export interface components {
        * @default true
        */
       floor_index_available: boolean;
+      /**
+       * Floor Index Through
+       * @description Último mês do IPCA aplicado ao piso ('yyyy-mm').
+       */
+      floor_index_through?: string | null;
+      /**
+       * Floor Index Stale
+       * @description O IPCA do piso veio do último valor salvo (Banco Central fora do ar).
+       * @default false
+       */
+      floor_index_stale: boolean;
       /**
        * Note
        * @default O piso da reserva é coberto antes de qualquer compra.
