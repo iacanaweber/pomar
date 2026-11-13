@@ -15,6 +15,14 @@ sobre a data do dado.
 **Semana perdida é LACUNA, não valor inventado.** Não reconstruímos semanas passadas com
 preço de hoje: o preço de hoje não é o preço daquele domingo, e preencher a série assim
 produziria um gráfico que parece completo e está errado.
+
+**A exceção é a renda fixa defasada de uma semana CAPTURADA.** O saldo das contas é lançado
+à mão; uma conta atualizada na quarta entraria no domingo sem os dias que rendeu desde
+então. Ela entra projetada pela taxa histórica da própria conta, e o ponto guarda o saldo
+lançado ao lado do estimado. Não distorce o TWR acumulado: V_N fecha a semana N e abre a
+N+1, então quando o saldo real chega o erro da estimativa é absorvido pela semana seguinte
+(sem fluxo ele se cancela exatamente; com fluxo sobra um resíduo de segunda ordem pelos
+pesos do Dietz). Semana ausente continua lacuna.
 """
 from __future__ import annotations
 
@@ -43,9 +51,17 @@ def _hoje() -> date:
     return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
-async def _portfolio_value(ghostfolio, cache, db: Database) -> Dict[str, Any]:
+async def _portfolio_value(
+    ghostfolio, cache, db: Database, as_of: Optional[date] = None
+) -> Dict[str, Any]:
     """Patrimônio de hoje: renda variável + renda fixa marcada. Uma falha do Ghostfolio
-    não zera a renda fixa — e é dito no retorno, não engolido."""
+    não zera a renda fixa — e é dito no retorno, não engolido.
+
+    Com `as_of`, a renda fixa de cada conta é o saldo PROJETADO até essa data quando o
+    último saldo lançado é anterior a ela (`fixed_income.estimate_balance`). O que foi
+    estimado volta em `rf_estimada`, com o saldo lançado ao lado: o ponto congelado
+    precisa dizer o que é medição e o que é projeção.
+    """
     from app.services.portfolio_service import get_enriched_portfolio
 
     rv, avisos, posicoes, rv_ok = 0.0, [], [], True
@@ -59,8 +75,33 @@ async def _portfolio_value(ghostfolio, cache, db: Database) -> Dict[str, Any]:
         rv_ok = False
         avisos.append(f"Ghostfolio indisponível ({exc}).")
 
-    contas = [a for a in await fixed_income_repo.balances(db) if fi.counts_in_portfolio(a)]
-    rf = from_cents(sum(to_cents(a["balance"]) for a in contas))
+    rf_cents, estimadas = 0, []
+    for conta in await fixed_income_repo.list_accounts(db):
+        if not fi.counts_in_portfolio(conta):
+            continue
+        entries = await fixed_income_repo.list_entries(db, conta["id"])
+        if as_of is None:
+            rf_cents += to_cents(fi.current_balance(entries))
+            continue
+        est = fi.estimate_balance(entries, as_of)
+        rf_cents += to_cents(est["balance"])
+        if est["estimated"]:
+            estimadas.append({
+                "account_id": conta["id"],
+                "name": conta["name"],
+                "launched_balance": est["launched_balance"],
+                "estimated_balance": est["balance"],
+                "base_date": est["base_date"],
+                "business_days": est["business_days"],
+                "rate_annual": est["rate_annual"],
+            })
+    rf = from_cents(rf_cents)
+    rf_estimada = None
+    if estimadas:
+        acrescimo = sum(
+            to_cents(e["estimated_balance"]) - to_cents(e["launched_balance"]) for e in estimadas
+        )
+        rf_estimada = {"increment": from_cents(acrescimo), "contas": estimadas}
     return {
         "rv": round(rv, 2),
         "rf": rf,
@@ -68,6 +109,7 @@ async def _portfolio_value(ghostfolio, cache, db: Database) -> Dict[str, Any]:
         "posicoes": posicoes,
         "avisos": avisos,
         "rv_ok": rv_ok,
+        "rf_estimada": rf_estimada,
     }
 
 
@@ -181,7 +223,9 @@ async def capture_week(
     if await weekly_repo.get_week(db, chave):
         return {"saved": False, "week_of": chave, "reason": "já capturada"}
 
-    valores = await _portfolio_value(ghostfolio, cache, db)
+    # A renda fixa entra projetada até o DOMINGO de fechamento: é a data do ponto, e um
+    # saldo lançado na quarta não diz o que a conta valia no domingo.
+    valores = await _portfolio_value(ghostfolio, cache, db, as_of=fechamento)
     avisos = list(valores["avisos"])
     # Sem o Ghostfolio a renda variável entraria como ZERO: o ponto mostraria uma queda
     # do tamanho da bolsa inteira, e a série é congelada, então a queda falsa ficaria
@@ -235,7 +279,11 @@ async def capture_week(
         twr_period=periodo["r"],
         twr_cumulative=acumulado,
         flows=do_periodo,
-        detail={"posicoes": valores["posicoes"], "capturado_em_dias": atraso},
+        detail={
+            "posicoes": valores["posicoes"],
+            "capturado_em_dias": atraso,
+            **({"rf_estimada": valores["rf_estimada"]} if valores["rf_estimada"] else {}),
+        },
     )
     return {
         "saved": gravou, "week_of": chave, "week_end": fechamento.isoformat(),

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { PerformanceResponse } from "../types";
-import { duracao, money, signedPct } from "../lib/format";
+import { duracao, money, pct, signedPct } from "../lib/format";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -119,6 +119,8 @@ export function PerformanceChart({
 
   // A taxa anual só existe a partir de um ano de série; antes, a do período.
   const rendeu = data.xirr ?? data.xirr_period ?? null;
+
+  const notaEstimada = notaRfEstimada(points);
 
   const todos = series.flatMap((s) => s.values.filter((v): v is number => v != null));
   const min = Math.min(0, ...todos);
@@ -282,6 +284,18 @@ export function PerformanceChart({
                   <circle key={p.week_of} cx={x(i)} cy={H - MB + 8} r={2.5} className="perf-late" />
                 ) : null,
               )}
+              {points.map((p, i) =>
+                p.rf_estimated != null ? (
+                  // renda fixa projetada até o domingo: o ponto tem um pedaço estimado
+                  <circle
+                    key={`${p.week_of}-est`}
+                    cx={x(i)}
+                    cy={H - MB + 8}
+                    r={4}
+                    className="perf-est"
+                  />
+                ) : null,
+              )}
               <text x={ML} y={H - 6} className="perf-axis">
                 {shortWeek(points[0].week_end)}
               </text>
@@ -357,6 +371,8 @@ export function PerformanceChart({
         </>
       )}
 
+      {notaEstimada && <p className="muted perf-note">{notaEstimada}</p>}
+
       <p className="muted perf-note">
         Séries partem de zero no início da janela.
         {series.some((s) => s.proxy) && " “via”: proxy por ETF, com taxa e desvio."}
@@ -368,6 +384,35 @@ export function PerformanceChart({
         </p>
       ))}
     </section>
+  );
+}
+
+/** A nota do anel vazado: qual conta foi projetada, há quantos dias úteis e a que taxa,
+ *  na semana estimada mais recente. A frase termina dizendo o que acontece quando o
+ *  saldo real chega, porque é a pergunta que o anel provoca. */
+function notaRfEstimada(points: NonNullable<PerformanceResponse["points"]>): string | null {
+  const ultimo = [...points].reverse().find((p) => p.rf_estimated != null);
+  const contas = ultimo?.rf_estimates ?? [];
+  if (!ultimo || contas.length === 0) return null;
+  const quando =
+    ultimo === points[points.length - 1]
+      ? "Na última semana"
+      : `Na semana de ${shortWeek(ultimo.week_end)}`;
+  const det = (c: (typeof contas)[number]) =>
+    `${c.name} (${c.business_days} dia${c.business_days === 1 ? "" : "s"} útil${
+      c.business_days === 1 ? "" : "eis"
+    }, ${pct(c.rate_annual)} a.a.)`;
+  const lista =
+    contas.length === 1
+      ? `o saldo de ${det(contas[0])} estava`
+      : `os saldos de ${contas.slice(0, -1).map(det).join(", ")} e ${det(
+          contas[contas.length - 1],
+        )} estavam`;
+  return (
+    `◦ RF estimada. ${quando}, ${lista} sem atualização e ` +
+    `${contas.length === 1 ? "foi projetado" : "foram projetados"} pela taxa histórica ` +
+    `${contas.length === 1 ? "da própria conta" : "de cada conta"}. Quando você lançar o ` +
+    "saldo real, a diferença entra na semana seguinte."
   );
 }
 
@@ -396,6 +441,17 @@ function PerformanceTable({ data, series }: { data: PerformanceResponse; series:
               <th scope="row">
                 {p.week_end}
                 {p.late && <span className="muted"> · atrasado</span>}
+                {p.rf_estimated != null && (
+                  <span
+                    className="muted"
+                    title={(p.rf_estimates ?? [])
+                      .map((c) => `${c.name}: lançado ${money(c.launched_balance)}`)
+                      .join("; ")}
+                  >
+                    {" "}
+                    · RF estimada
+                  </span>
+                )}
               </th>
               <td>{money(p.total_value)}</td>
               <td>{p.flow_net ? money(p.flow_net) : "—"}</td>

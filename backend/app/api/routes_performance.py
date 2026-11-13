@@ -3,13 +3,18 @@ from __future__ import annotations
 
 import json
 from datetime import date, timedelta
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
 from app.config import get_settings
 from app.deps import get_brapi, get_cache, get_db, get_ghostfolio, get_sgs
-from app.models.performance import BenchmarkSeries, PerformanceResponse, WeeklyPoint
+from app.models.performance import (
+    BenchmarkSeries,
+    PerformanceResponse,
+    RfEstimate,
+    WeeklyPoint,
+)
 from app.repositories import labels_repo, preferences_repo, weekly_repo
 from app.services import benchmarks as bm
 from app.services import indexers as indexers_svc
@@ -27,6 +32,22 @@ def _duracao(dias: int) -> str:
         return f"{dias} dia{'s' if dias != 1 else ''}"
     semanas = round(dias / 7)
     return f"{semanas} semana{'s' if semanas != 1 else ''}"
+
+
+def _rf_estimada(semana: Dict) -> Optional[Dict]:
+    """A estimativa da renda fixa gravada no ponto, se houver. Ponto antigo ou detalhe
+    ilegível conta como "tudo medido": é o que ele era quando foi gravado."""
+    try:
+        detalhe = json.loads(semana.get("detail_json") or "{}")
+        est = detalhe.get("rf_estimada")
+        if not est:
+            return None
+        return {
+            "increment": float(est["increment"]),
+            "contas": [RfEstimate(**c) for c in est.get("contas", [])],
+        }
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return None
 
 
 @router.get("/performance", response_model=PerformanceResponse)
@@ -78,11 +99,14 @@ async def performance(
             novo = twr.chain([acumulado, w["twr_period"]])
             acumulado = novo if novo is not None else acumulado
             acc = acumulado
+        rf_est = _rf_estimada(w)
         saida_pontos.append(WeeklyPoint(
             week_of=w["week_of"], week_end=w["week_end"], captured_at=w["captured_at"],
             late=bool(w["late"]), total_value=w["total_value"],
             rv_value=w["rv_value"], rf_value=w["rf_value"],
             flow_net=w["flow_net"], twr_period=w["twr_period"], twr_cumulative=acc,
+            rf_estimated=rf_est["increment"] if rf_est else None,
+            rf_estimates=rf_est["contas"] if rf_est else [],
         ))
 
     # Índices, todos rebaseados no primeiro ponto da janela — é o que faz as curvas

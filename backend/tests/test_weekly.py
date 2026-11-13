@@ -307,3 +307,42 @@ def test_proxy_de_indice_e_declarado():
     assert bm.BENCHMARKS["SP500BRL"]["proxy"] == "IVVB11"
     assert bm.BENCHMARKS["IBOV"]["proxy"] is None
     assert bm.BENCHMARKS["CDI"]["proxy"] is None
+
+
+# --- renda fixa estimada no ponto de domingo ---
+
+async def _conta_rf(db, saldos):
+    from app.repositories import fixed_income_repo
+    conta = await fixed_income_repo.create_account(db, "Caixinha", counts_in_portfolio=True)
+    for valor, quando in saldos:
+        await fixed_income_repo.add_entry(db, conta, "balance", valor, quando)
+    return conta
+
+
+async def test_saldo_defasado_entra_projetado_e_o_ponto_guarda_os_dois(db, monkeypatch):
+    import json
+    await _conta_rf(db, [(10_000.0, "2026-03-02"), (10_200.0, "2026-05-06")])
+    r = await _captura(db, monkeypatch, total=5_000.0, quando=D("2026-05-17"))
+    ponto = await weekly_repo.last_week(db)
+    est = json.loads(ponto["detail_json"])["rf_estimada"]
+    conta = est["contas"][0]
+    assert conta["launched_balance"] == 10_200.0
+    assert conta["estimated_balance"] > 10_200.0
+    assert conta["base_date"] == "2026-05-06" and conta["business_days"] == 7
+    assert ponto["rf_value"] == conta["estimated_balance"]
+    assert est["increment"] == pytest.approx(conta["estimated_balance"] - 10_200.0, abs=0.005)
+    assert r["total_value"] == pytest.approx(5_000.0 + conta["estimated_balance"], abs=0.005)
+
+
+async def test_estimativa_nao_distorce_o_twr_acumulado(db, monkeypatch):
+    """V_N fecha a semana N e abre a N+1: sem fluxo, o erro da estimativa se cancela
+    quando o saldo real chega, e o acumulado é o mesmo de uma série sem estimativa."""
+    from app.repositories import fixed_income_repo
+    conta = await _conta_rf(db, [(10_000.0, "2026-03-02"), (10_200.0, "2026-05-10")])
+    await _captura(db, monkeypatch, total=5_000.0, quando=D("2026-05-10"))   # medido
+    await _captura(db, monkeypatch, total=5_000.0, quando=D("2026-05-17"))   # estimado
+    meio = await weekly_repo.last_week(db)
+    assert "rf_estimada" in meio["detail_json"]
+    await fixed_income_repo.add_entry(db, conta, "balance", 10_230.0, "2026-05-24")
+    r = await _captura(db, monkeypatch, total=5_000.0, quando=D("2026-05-24"))  # medido
+    assert r["twr_cumulative"] == pytest.approx(15_230.0 / 15_200.0 - 1, abs=1e-8)

@@ -1418,6 +1418,23 @@ def test_performance_nao_anualiza_serie_curta(authed_client, monkeypatch):
     assert any("12 meses" in w and "7 semanas" in w for w in d["warnings"])
 
 
+def test_performance_marca_o_ponto_com_renda_fixa_estimada(authed_client, monkeypatch):
+    """O saldo de quarta entra projetado no domingo, e a curva diz qual conta e quanto."""
+    c = authed_client
+    conta = c.post("/api/fixed-income/accounts", json={
+        "name": "Caixinha", "counts_in_portfolio": True, "liquidity": "immediate",
+    }).json()["id"]
+    for valor, quando in ((10_000.0, "2026-03-02"), (10_200.0, "2026-05-06")):
+        c.post(f"/api/fixed-income/accounts/{conta}/entries",
+               json={"kind": "balance", "amount": valor, "entry_date": quando})
+    _semear_serie(c, monkeypatch, [("2026-05-17", 5_000.0, [])])
+    p = c.get("/api/performance").json()["points"][0]
+    assert p["rf_estimated"] is not None and p["rf_estimated"] > 0
+    est = p["rf_estimates"][0]
+    assert est["name"] == "Caixinha" and est["launched_balance"] == 10_200.0
+    assert est["business_days"] == 7
+
+
 def test_performance_avisa_com_menos_de_quatro_pontos(authed_client, monkeypatch):
     c = authed_client
     _semear_serie(c, monkeypatch, [("2026-05-11", 10_000.0, []), ("2026-05-18", 10_100.0, [])])

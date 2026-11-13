@@ -193,6 +193,17 @@ pergunta "a semana corrente já foi gravada?" — e a resposta é idempotente. C
 janela é marcada como atrasada, e **semana perdida vira lacuna**, nunca valor inventado
 com o preço de hoje. Com menos de quatro pontos a tela mostra tabela em vez de gráfico.
 
+**A renda fixa entra projetada até o domingo.** O saldo das contas é lançado à mão, e uma
+conta atualizada na quarta entraria no ponto de domingo sem os dias que rendeu desde então.
+Na captura, cada conta cujo último saldo é anterior ao domingo é projetada pela taxa
+histórica dela mesma (a do "histórico" da aba Reserva), e o ponto guarda o saldo lançado ao
+lado do estimado. A curva marca essas semanas com um anel vazado. Quando o saldo real chega,
+o ponto já gravado não muda: a diferença entra na semana seguinte, e o TWR acumulado
+continua certo, porque o valor de um domingo fecha uma semana e abre a outra. Não há
+estimativa para conta com menos de um mês de pregão de histórico, com taxa zero ou negativa,
+ou parada há mais de três meses de pregão: aí vale o saldo lançado. É a única exceção ao
+"nunca valor inventado", e vale só para semana capturada; semana ausente segue lacuna.
+
 Sem o Ghostfolio a semana **não é gravada**: a renda variável entraria como zero e a série
 congelaria uma queda falsa do tamanho da bolsa. A semana fica em aberto para a próxima
 tentativa, e se o domingo passar da janela sem captura, a Carteira e o Plantar avisam que

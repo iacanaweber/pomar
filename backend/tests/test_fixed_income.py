@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from app.cache.store import Cache
 from app.clients.sgs_bcb import SgsClient
 from app.services import fixed_income as fi
@@ -272,3 +274,77 @@ def test_so_liquidez_imediata_satisfaz_o_piso():
     for travada in ("scheduled", "locked", "unknown"):
         assert fi.is_immediately_liquid({"liquidity": travada}) is False
     assert fi.is_immediately_liquid({}) is False
+
+
+# --- saldo estimado entre atualizações (captura de domingo) ---
+
+
+_ID = iter(range(1, 10_000))
+
+
+def _ev(kind, amount, d):
+    return {"id": next(_ID), "kind": kind, "amount": amount, "entry_date": d}
+
+
+def _historico_a_12(ate="2026-05-06", inicio="2026-04-01", saldo0=10_000.0):
+    """Dois saldos que dão exatamente 12% a.a. em base 252 entre `inicio` e `ate`."""
+    bd = fi.business_days_between(date.fromisoformat(inicio), date.fromisoformat(ate))
+    s1 = round(saldo0 * 1.12 ** (bd / 252), 2)
+    return [_ev("balance", saldo0, inicio), _ev("balance", s1, ate)], s1
+
+
+def test_saldo_de_quarta_e_projetado_ate_domingo_pela_taxa_da_conta():
+    entries, ultimo = _historico_a_12()
+    est = fi.estimate_balance(entries, date(2026, 5, 17))  # qua 06/05 -> dom 17/05
+    assert est["estimated"] is True
+    assert est["business_days"] == 7
+    assert est["rate_annual"] == pytest.approx(0.12, abs=1e-4)
+    assert est["launched_balance"] == ultimo
+    assert est["balance"] == pytest.approx(ultimo * 1.12 ** (7 / 252), abs=0.02)
+
+
+def test_saldo_lancado_no_proprio_domingo_nao_e_estimado():
+    entries, ultimo = _historico_a_12(ate="2026-05-17")
+    est = fi.estimate_balance(entries, date(2026, 5, 17))
+    assert est["estimated"] is False and est["balance"] == ultimo
+
+
+def test_historico_curto_nao_projeta():
+    """Menos de um mês de pregão: a taxa é refém de quando o saldo foi lançado."""
+    entries, ultimo = _historico_a_12(inicio="2026-04-22")
+    est = fi.estimate_balance(entries, date(2026, 5, 17))
+    assert est["estimated"] is False and est["balance"] == ultimo
+
+
+def test_taxa_negativa_nao_projeta_perda():
+    entries = [_ev("balance", 10_000.0, "2026-03-02"), _ev("balance", 9_900.0, "2026-05-06")]
+    assert fi.estimate_balance(entries, date(2026, 5, 17))["estimated"] is False
+
+
+def test_conta_esquecida_por_mais_de_tres_meses_nao_rende_imaginario():
+    entries, ultimo = _historico_a_12()
+    est = fi.estimate_balance(entries, date(2026, 9, 20))
+    assert est["business_days"] > fi.MAX_PROJECTION_BD
+    assert est["estimated"] is False and est["balance"] == ultimo
+
+
+def test_aporte_depois_do_saldo_rende_da_data_dele():
+    entries, ultimo = _historico_a_12()
+    entries.append(_ev("deposit", 1_000.0, "2026-05-13"))  # qua: rende qui e sex
+    est = fi.estimate_balance(entries, date(2026, 5, 17))
+    d = 1.12 ** (1 / 252) - 1
+    esperado = ultimo * (1 + d) ** 7 + 1_000.0 * (1 + d) ** 2
+    assert est["launched_balance"] == pytest.approx(ultimo + 1_000.0, abs=0.01)
+    assert est["balance"] == pytest.approx(esperado, abs=0.02)
+
+
+def test_fluxo_no_dia_do_fechamento_nao_rende():
+    entries, ultimo = _historico_a_12()
+    entries.append(_ev("deposit", 1_000.0, "2026-05-17"))
+    est = fi.estimate_balance(entries, date(2026, 5, 17))
+    assert est["balance"] == pytest.approx(ultimo * 1.12 ** (7 / 252) + 1_000.0, abs=0.02)
+
+
+def test_conta_sem_saldo_lancado_nao_estima():
+    est = fi.estimate_balance([_ev("deposit", 1_000.0, "2026-05-06")], date(2026, 5, 17))
+    assert est["estimated"] is False and est["balance"] == 1_000.0

@@ -6,6 +6,18 @@ from typing import Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
+class RfEstimate(BaseModel):
+    """Uma conta de renda fixa cujo saldo entrou PROJETADO no ponto da semana."""
+
+    account_id: int
+    name: str
+    launched_balance: float = Field(..., description="Saldo lançado (BRL).")
+    estimated_balance: float = Field(..., description="Saldo projetado até o domingo (BRL).")
+    base_date: str = Field(..., description="Data do último saldo lançado (ISO).")
+    business_days: int = Field(..., description="Dias úteis projetados.")
+    rate_annual: float = Field(..., description="Taxa histórica da conta usada (fração a.a.).")
+
+
 class WeeklyPoint(BaseModel):
     week_of: str = Field(..., description="Semana ISO 'yyyy-Www'.")
     week_end: str = Field(..., description="Domingo de fechamento (ISO).")
@@ -17,6 +29,12 @@ class WeeklyPoint(BaseModel):
     flow_net: float = 0.0
     twr_period: Optional[float] = Field(None, description="Retorno do período (fração).")
     twr_cumulative: Optional[float] = Field(None, description="TWR acumulado (fração).")
+    rf_estimated: Optional[float] = Field(
+        None,
+        description="Rendimento ESTIMADO da renda fixa somado ao ponto (BRL): saldos sem "
+        "atualização projetados até o domingo. None quando tudo foi medido.",
+    )
+    rf_estimates: List[RfEstimate] = Field(default_factory=list)
 
 
 class BenchmarkSeries(BaseModel):

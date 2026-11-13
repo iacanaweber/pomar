@@ -235,6 +235,75 @@ def history_yield(entries: List[Dict], holidays: frozenset[date] = B3_HOLIDAYS) 
     }
 
 
+# --- saldo estimado entre atualizações --------------------------------------------------
+
+# Histórico mínimo para a taxa da conta valer como projeção: um mês de pregão. Abaixo
+# disso a taxa é refém de quando o saldo foi lançado (ver `last_yield`).
+MIN_HISTORY_BD = 21
+# Lacuna máxima projetada: três meses de pregão. Uma conta esquecida não pode render meses
+# imaginários na série; passado disso vale o saldo lançado, que é o dado que existe.
+MAX_PROJECTION_BD = 63
+
+
+def estimate_balance(
+    entries: List[Dict], as_of: date, holidays: frozenset[date] = B3_HOLIDAYS
+) -> Dict:
+    """Saldo em `as_of` projetado pela taxa HISTÓRICA da própria conta, quando o último
+    saldo lançado é anterior a `as_of`.
+
+    Existe para a captura de domingo: o saldo da renda fixa é atualizado à mão, e uma
+    conta lançada na quarta entrava no ponto de domingo sem os dias que rendeu desde
+    então. O acréscimo é o último saldo × ((1+d)^dias − 1), mais o mesmo para cada aporte
+    ou resgate lançado depois dele, a contar da data de cada um, com
+    d = (1 + taxa anual do histórico)^(1/252) − 1.
+
+    A taxa é a do `history_yield`, o que a conta de fato rendeu, e não uma previsão. Sem
+    histórico suficiente, com taxa ≤ 0, saldo ≤ 0 ou lacuna maior que
+    `MAX_PROJECTION_BD`, não há estimativa e vale o saldo lançado.
+
+    Fluxo com data em `as_of` ou depois não rende: ainda não estava aplicado.
+    """
+    lancado = current_balance(entries)
+    out: Dict = {
+        "balance": lancado, "launched_balance": lancado, "estimated": False,
+        "base_date": None, "business_days": 0, "rate_annual": None,
+    }
+    ev = _sorted(entries)
+    idx = [i for i, e in enumerate(ev) if e["kind"] == "balance"]
+    if not idx:
+        return out
+    ultimo = idx[-1]
+    base = parse_date(ev[ultimo]["entry_date"])
+    out["base_date"] = base.isoformat()
+    if base >= as_of:
+        return out
+    bd = business_days_between(base, as_of, holidays)
+    out["business_days"] = bd
+    if bd <= 0 or bd > MAX_PROJECTION_BD or lancado <= 0:
+        return out
+    hy = history_yield(entries, holidays)
+    if not hy or hy["annualized"] is None or hy["business_days"] < MIN_HISTORY_BD:
+        return out
+    taxa = hy["annualized"]
+    if taxa <= 0:
+        return out
+    d = (1.0 + taxa) ** (1.0 / 252.0) - 1.0
+    acrescimo = float(ev[ultimo]["amount"]) * ((1.0 + d) ** bd - 1.0)
+    for quando, valor in _flows_in(ev[ultimo + 1:]):
+        if quando >= as_of:
+            continue
+        acrescimo += valor * ((1.0 + d) ** business_days_between(quando, as_of, holidays) - 1.0)
+    acrescimo = round(acrescimo, 2)
+    if acrescimo <= 0:
+        return out
+    out.update({
+        "balance": round(lancado + acrescimo, 2),
+        "estimated": True,
+        "rate_annual": taxa,
+    })
+    return out
+
+
 EARMARKED_NA_CARTEIRA = (
     "conta com propósito 'earmarked' não entra na carteira: é dinheiro com destino "
     "definido, e contá-lo mexeria nos alvos em R$ de todas as outras classes."

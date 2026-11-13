@@ -2195,6 +2195,41 @@ export interface components {
       note: string;
     };
     /**
+     * RfEstimate
+     * @description Uma conta de renda fixa cujo saldo entrou PROJETADO no ponto da semana.
+     */
+    RfEstimate: {
+      /** Account Id */
+      account_id: number;
+      /** Name */
+      name: string;
+      /**
+       * Launched Balance
+       * @description Saldo lançado (BRL).
+       */
+      launched_balance: number;
+      /**
+       * Estimated Balance
+       * @description Saldo projetado até o domingo (BRL).
+       */
+      estimated_balance: number;
+      /**
+       * Base Date
+       * @description Data do último saldo lançado (ISO).
+       */
+      base_date: string;
+      /**
+       * Business Days
+       * @description Dias úteis projetados.
+       */
+      business_days: number;
+      /**
+       * Rate Annual
+       * @description Taxa histórica da conta usada (fração a.a.).
+       */
+      rate_annual: number;
+    };
+    /**
      * SuggestedBuy
      * @description Quanto comprar de um ativo — com a aritmética completa, auditável.
      */
@@ -2294,6 +2329,13 @@ export interface components {
        * @description TWR acumulado (fração).
        */
       twr_cumulative?: number | null;
+      /**
+       * Rf Estimated
+       * @description Rendimento ESTIMADO da renda fixa somado ao ponto (BRL): saldos sem atualização projetados até o domingo. None quando tudo foi medido.
+       */
+      rf_estimated?: number | null;
+      /** Rf Estimates */
+      rf_estimates?: components["schemas"]["RfEstimate"][];
     };
     /** YocPoint */
     YocPoint: {
