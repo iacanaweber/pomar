@@ -93,6 +93,11 @@ export interface Preferences {
   legacy_in_total: boolean;
   /** Teto do aporte para o PISO da reserva (0..1). 1 = prioridade absoluta. */
   reserve_floor_share: number;
+  /** 'fixed': o piso é `reserve_floor_amount`. 'months': custo mensal × meses. */
+  reserve_floor_mode: "fixed" | "months";
+  /** `null` = não configurado (diferente de zero). */
+  reserve_monthly_cost: number | null;
+  reserve_months: number | null;
 }
 
 export interface WatchlistItem {

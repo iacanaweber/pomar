@@ -2,7 +2,7 @@ import { useState } from "react";
 import { MutationError } from "../../components/MutationError";
 import { usePreferences, useSavePreferences } from "../../api/queries";
 import type { FloorStatus } from "../../types";
-import { brToISO, isoToBR, money, monthBR, parseBRL, todayBR } from "../../lib/format";
+import { brToISO, isoToBR, money, monthBR, num, parseBRL, todayBR } from "../../lib/format";
 import { Tooltip } from "../../components/Tooltip";
 
 /** Piso da reserva: o mínimo que fica em renda fixa de RESGATE IMEDIATO.
@@ -15,31 +15,54 @@ export function ReserveFloorCard({ floor }: { floor: FloorStatus | null | undefi
   const prefs = usePreferences();
   const savePrefs = useSavePreferences();
   const [editing, setEditing] = useState(false);
+  const [mode, setMode] = useState<"fixed" | "months">("fixed");
   const [amount, setAmount] = useState("");
+  const [cost, setCost] = useState("");
+  const [months, setMonths] = useState("");
   const [index, setIndex] = useState<"none" | "ipca">("none");
   const [date, setDate] = useState(todayBR());
 
   const dateInvalid = date.trim() !== "" && brToISO(date) === null;
+  const costValue = parseBRL(cost);
+  const monthsValue = parseBRL(months);
+  const monthsOk = costValue > 0 && monthsValue > 0 && monthsValue <= 120;
+
+  const decimal = (v: number | null | undefined) => (v ? String(v).replace(".", ",") : "");
 
   const open = () => {
     const saved = prefs.data;
-    setAmount(
-      saved?.reserve_floor_amount ? String(saved.reserve_floor_amount).replace(".", ",") : "",
-    );
+    setMode(saved?.reserve_floor_mode ?? "fixed");
+    setAmount(decimal(saved?.reserve_floor_amount));
+    setCost(decimal(saved?.reserve_monthly_cost));
+    setMonths(decimal(saved?.reserve_months));
     setIndex(saved?.reserve_floor_index ?? "none");
     setDate(saved?.reserve_floor_date ? isoToBR(saved.reserve_floor_date) : todayBR());
     setEditing(true);
   };
 
   const save = () => {
+    if (dateInvalid) return;
+    const correcao = {
+      reserve_floor_index: index,
+      reserve_floor_date: index === "ipca" ? brToISO(date) : null,
+    };
+    if (mode === "months") {
+      if (!monthsOk) return;
+      savePrefs.mutate(
+        {
+          reserve_floor_mode: "months",
+          reserve_monthly_cost: costValue,
+          reserve_months: monthsValue,
+          ...correcao,
+        },
+        { onSuccess: () => setEditing(false) },
+      );
+      return;
+    }
     const value = parseBRL(amount);
-    if (!(value >= 0) || dateInvalid) return;
+    if (!(value >= 0)) return;
     savePrefs.mutate(
-      {
-        reserve_floor_amount: value,
-        reserve_floor_index: index,
-        reserve_floor_date: index === "ipca" ? brToISO(date) : null,
-      },
+      { reserve_floor_mode: "fixed", reserve_floor_amount: value, ...correcao },
       { onSuccess: () => setEditing(false) },
     );
   };
@@ -53,19 +76,79 @@ export function ReserveFloorCard({ floor }: { floor: FloorStatus | null | undefi
           save();
         }}
       >
-        <label className="field">
-          <span>Piso da reserva (R$)</span>
-          <div className="money">
-            <span>R$</span>
-            <input
-              inputMode="decimal"
-              placeholder="ex.: 30.000,00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              autoFocus
-            />
-          </div>
-        </label>
+        {/* Valor fixo ou meses de custo de vida. O segundo diz de onde o número vem, que
+            é como uma reserva de emergência costuma ser dimensionada. */}
+        <div className="seg" role="group" aria-label="Como definir o piso">
+          <button
+            type="button"
+            aria-pressed={mode === "fixed"}
+            className={`seg-btn ${mode === "fixed" ? "seg-on" : ""}`}
+            onClick={() => setMode("fixed")}
+          >
+            Valor fixo
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === "months"}
+            className={`seg-btn ${mode === "months" ? "seg-on" : ""}`}
+            onClick={() => setMode("months")}
+          >
+            Meses de custo de vida
+          </button>
+        </div>
+        {mode === "fixed" ? (
+          <label className="field">
+            <span>Piso da reserva (R$)</span>
+            <div className="money">
+              <span>R$</span>
+              <input
+                inputMode="decimal"
+                placeholder="ex.: 30.000,00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                autoFocus
+              />
+            </div>
+          </label>
+        ) : (
+          <>
+            {/* Um campo por linha: lado a lado, no celular o valor em R$ não cabia. */}
+            <label className="field">
+              <span>Custo de vida mensal (R$)</span>
+              <div className="money">
+                <span>R$</span>
+                <input
+                  inputMode="decimal"
+                  placeholder="ex.: 5.000,00"
+                  value={cost}
+                  onChange={(e) => {
+                    setCost(e.target.value);
+                    // Custo novo é custo de HOJE: a correção pelo IPCA parte daqui.
+                    if (index === "ipca") setDate(todayBR());
+                  }}
+                  autoFocus
+                />
+              </div>
+            </label>
+            <label className="field">
+              <span>Meses de custo que o piso cobre</span>
+              <input
+                inputMode="decimal"
+                placeholder="ex.: 6"
+                value={months}
+                onChange={(e) => setMonths(e.target.value)}
+              />
+            </label>
+            <p className="muted fine-print flush">
+              {monthsOk
+                ? `Piso: ${money(Math.round(costValue * monthsValue * 100) / 100)} (${num(
+                    monthsValue,
+                    Number.isInteger(monthsValue) ? 0 : 1,
+                  )} × ${money(costValue)}).`
+                : "Informe o custo mensal e o número de meses (até 120)."}
+            </p>
+          </>
+        )}
         <div className="adv-row">
           <label className="field">
             <span>Correção</span>
@@ -89,7 +172,11 @@ export function ReserveFloorCard({ floor }: { floor: FloorStatus | null | undefi
           )}
         </div>
         <div className="reserve-actions">
-          <button className="primary" type="submit" disabled={savePrefs.isPending || dateInvalid}>
+          <button
+            className="primary"
+            type="submit"
+            disabled={savePrefs.isPending || dateInvalid || (mode === "months" && !monthsOk)}
+          >
             {savePrefs.isPending ? "Salvando" : "Salvar piso"}
           </button>
           <MutationError error={savePrefs.error} acao="salvar o piso da reserva" />
@@ -155,6 +242,12 @@ export function ReserveFloorCard({ floor }: { floor: FloorStatus | null | undefi
           <> · cumprido</>
         )}
       </p>
+      {floor.floor_mode === "months" && floor.monthly_cost != null && floor.months != null && (
+        <p className="muted fine-print flush">
+          {num(floor.months, Number.isInteger(floor.months) ? 0 : 1)} meses de custo de vida, a{" "}
+          {money(floor.monthly_cost)} por mês.
+        </p>
+      )}
       {corrigido && (
         <p className="muted fine-print flush">
           {floor.index_through

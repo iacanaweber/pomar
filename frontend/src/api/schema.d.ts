@@ -1330,6 +1330,22 @@ export interface components {
        */
       index_stale: boolean;
       /**
+       * Floor Mode
+       * @description 'fixed' (R$ informado) | 'months' (custo mensal × meses).
+       * @default fixed
+       */
+      floor_mode: string;
+      /**
+       * Monthly Cost
+       * @description Custo mensal (R$), no modo meses.
+       */
+      monthly_cost?: number | null;
+      /**
+       * Months
+       * @description Meses de custo, no modo meses.
+       */
+      months?: number | null;
+      /**
        * Liquid Reserve
        * @default 0
        */
@@ -2161,6 +2177,21 @@ export interface components {
        * @description Teto do aporte para o PISO da reserva (0..1). 1 = prioridade absoluta (padrão). Com o piso já composto não há déficit e o teto não faz nada.
        */
       reserve_floor_share?: number | null;
+      /**
+       * Reserve Floor Mode
+       * @description 'fixed': o piso é `reserve_floor_amount`. 'months': o piso é `reserve_monthly_cost × reserve_months`.
+       */
+      reserve_floor_mode?: ("fixed" | "months") | null;
+      /**
+       * Reserve Monthly Cost
+       * @description Custo de vida mensal (R$) na data-base do piso.
+       */
+      reserve_monthly_cost?: number | null;
+      /**
+       * Reserve Months
+       * @description Quantos meses de custo o piso cobre.
+       */
+      reserve_months?: number | null;
     };
     /**
      * RadarItem

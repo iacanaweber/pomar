@@ -36,6 +36,22 @@ from typing import Any, Dict, Optional
 from app.util import from_cents, to_cents
 
 
+def nominal_floor(prefs: Dict[str, Any]) -> float:
+    """Piso nominal em R$ (antes do IPCA), em um lugar só, para a Reserva e o Plantar.
+
+    No modo `months`, é `custo mensal × meses`. Configuração incompleta cai no valor fixo,
+    nunca em zero: zerar o piso por falta de um campo tiraria a prioridade da reserva sem
+    ninguém pedir.
+    """
+    fixo = max(0.0, float(prefs.get("reserve_floor_amount") or 0.0))
+    if prefs.get("reserve_floor_mode") != "months":
+        return fixo
+    custo, meses = prefs.get("reserve_monthly_cost"), prefs.get("reserve_months")
+    if custo is None or meses is None or custo <= 0 or meses <= 0:
+        return fixo
+    return from_cents(to_cents(float(custo) * float(meses)))
+
+
 def corrected_floor(
     nominal: float, index: str = "none", ipca_factor: Optional[float] = None,
     through: Optional[str] = None, stale: bool = False,
@@ -67,6 +83,9 @@ def floor_status(
     floor_date: Optional[str] = None,
     index_through: Optional[str] = None,
     index_stale: bool = False,
+    floor_mode: str = "fixed",
+    monthly_cost: Optional[float] = None,
+    months: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Status do piso: nominal, corrigido, reserva líquida, déficit e fração preenchida.
 
@@ -85,6 +104,9 @@ def floor_status(
         "index_available": floor["available"],
         "index_through": floor["through"],
         "index_stale": floor["stale"],
+        "floor_mode": floor_mode,
+        "monthly_cost": monthly_cost,
+        "months": months,
         "liquid_reserve": from_cents(atual),
         "deficit": from_cents(deficit),
         "pct_filled": round(min(1.0, atual / alvo), 4) if alvo > 0 else 1.0,

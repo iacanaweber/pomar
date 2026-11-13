@@ -112,6 +112,11 @@ Com piso de R$ 30.000, peso de 20% e patrimônio de R$ 100.000, o alvo é R$ 30.
 patrimônio cresce, o piso perde relevância sozinho. Um saque faz o déficit reaparecer, e ele
 tem prioridade absoluta no próximo aporte.
 
+**Em R$ ou em meses de custo de vida.** O piso pode ser um valor fixo ou `custo mensal ×
+meses` ("seis meses do que eu gasto"), que diz de onde o número vem. Os dois passam pela
+mesma correção pelo IPCA, e a data-base do modo meses é a data do custo informado. O
+padrão é o valor fixo.
+
 **Só conta de resgate imediato satisfaz o piso.** Uma LCI travada por dois anos soma no peso
 percentual da classe, mas não no piso — mostrar a reserva como cumprida enquanto o dinheiro
 está preso é exatamente a falha que a reserva existe para evitar.

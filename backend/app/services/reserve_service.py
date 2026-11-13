@@ -83,9 +83,13 @@ async def resolve_floor(
 ) -> Dict[str, Any]:
     """Status do piso já corrigido. Falha do SGS não levanta: usa o último IPCA salvo e,
     sem ele, cai no nominal. Os dois casos são sinalizados no status."""
-    nominal = (
-        floor_override if floor_override is not None
-        else float(prefs.get("reserve_floor_amount") or 0.0)
+    nominal = floor_override if floor_override is not None else reserve_svc.nominal_floor(prefs)
+    custo, meses = prefs.get("reserve_monthly_cost"), prefs.get("reserve_months")
+    # O status diz "meses de custo" só quando foi isso que gerou o valor: com override (o
+    # Plantar deixa digitar um piso avulso) ou configuração incompleta, o piso é fixo.
+    em_meses = (
+        floor_override is None and prefs.get("reserve_floor_mode") == "months"
+        and bool(custo) and bool(meses) and custo > 0 and meses > 0
     )
     index = str(prefs.get("reserve_floor_index") or "none")
     base = prefs.get("reserve_floor_date")
@@ -102,4 +106,7 @@ async def resolve_floor(
         correcao["factor"] if correcao else None, base,
         index_through=correcao["through"] if correcao else None,
         index_stale=bool(correcao and correcao["stale"]),
+        floor_mode="months" if em_meses else "fixed",
+        monthly_cost=float(custo) if em_meses else None,
+        months=float(meses) if em_meses else None,
     )

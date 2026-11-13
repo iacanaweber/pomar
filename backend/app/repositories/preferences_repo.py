@@ -37,6 +37,9 @@ def _defaults(settings: Settings) -> Dict[str, Any]:
         "legacy_in_total": True,
         "reserve_floor_share": 1.0,
         "dimension_targets": {},
+        "reserve_floor_mode": "fixed",
+        "reserve_monthly_cost": None,
+        "reserve_months": None,
     }
 
 
@@ -71,6 +74,16 @@ def _row_to_prefs(row: Dict[str, Any], settings: Settings) -> Dict[str, Any]:
                 json.loads(row["dimension_targets_json"])
                 if row.get("dimension_targets_json")
                 else {}
+            ),
+            "reserve_floor_mode": row.get("reserve_floor_mode") or "fixed",
+            # NULL é "não configurado" e zero é um valor: nada de `or` aqui.
+            "reserve_monthly_cost": (
+                float(row["reserve_monthly_cost"])
+                if row.get("reserve_monthly_cost") is not None
+                else None
+            ),
+            "reserve_months": (
+                float(row["reserve_months"]) if row.get("reserve_months") is not None else None
             ),
         }
     )
@@ -120,8 +133,9 @@ async def put(db: Database, prefs: Dict[str, Any], settings: Settings) -> Dict[s
             (id, aporte_default, targets_json, min_ticket, lot_mode, reserve_target,
              bazin_target_mode, bazin_target_yield, class_targets_json,
              reserve_floor_amount, reserve_floor_date, reserve_floor_index, legacy_in_total,
-             reserve_floor_share, dimension_targets_json, updated_at)
-        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             reserve_floor_share, dimension_targets_json, reserve_floor_mode,
+             reserve_monthly_cost, reserve_months, updated_at)
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             aporte_default=excluded.aporte_default,
             targets_json=excluded.targets_json,
@@ -137,6 +151,9 @@ async def put(db: Database, prefs: Dict[str, Any], settings: Settings) -> Dict[s
             legacy_in_total=excluded.legacy_in_total,
             reserve_floor_share=excluded.reserve_floor_share,
             dimension_targets_json=excluded.dimension_targets_json,
+            reserve_floor_mode=excluded.reserve_floor_mode,
+            reserve_monthly_cost=excluded.reserve_monthly_cost,
+            reserve_months=excluded.reserve_months,
             updated_at=excluded.updated_at
         """,
         (
@@ -154,6 +171,9 @@ async def put(db: Database, prefs: Dict[str, Any], settings: Settings) -> Dict[s
             int(bool(merged["legacy_in_total"])),
             float(merged["reserve_floor_share"]),
             json.dumps(merged["dimension_targets"]),
+            merged["reserve_floor_mode"],
+            merged["reserve_monthly_cost"],
+            merged["reserve_months"],
             datetime.now(timezone.utc).isoformat(),
         ),
     )

@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Dict, Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from app.config import get_settings
@@ -57,6 +57,18 @@ class PreferencesBody(BaseModel):
         le=1,
         description="Teto do aporte para o PISO da reserva (0..1). 1 = prioridade absoluta "
         "(padrão). Com o piso já composto não há déficit e o teto não faz nada.",
+    )
+
+    reserve_floor_mode: Optional[Literal["fixed", "months"]] = Field(
+        None,
+        description="'fixed': o piso é `reserve_floor_amount`. 'months': o piso é "
+        "`reserve_monthly_cost × reserve_months`.",
+    )
+    reserve_monthly_cost: Optional[float] = Field(
+        None, gt=0, description="Custo de vida mensal (R$) na data-base do piso."
+    )
+    reserve_months: Optional[float] = Field(
+        None, gt=0, le=120, description="Quantos meses de custo o piso cobre."
     )
 
     @field_validator("reserve_floor_date")
@@ -187,4 +199,13 @@ async def get_preferences() -> dict:
 @router.put("/preferences")
 async def put_preferences(body: PreferencesBody) -> dict:
     patch = {k: v for k, v in body.model_dump().items() if v is not None}
-    return await preferences_repo.put(get_db(), patch, get_settings())
+    db, settings = get_db(), get_settings()
+    # O modo meses só faz sentido completo. Validado sobre o RESULTADO do patch, porque
+    # custo e meses podem chegar em requisições separadas do modo.
+    resultado = {**(await preferences_repo.get(db, settings)), **patch}
+    if resultado.get("reserve_floor_mode") == "months" and not (
+        (resultado.get("reserve_monthly_cost") or 0) > 0
+        and (resultado.get("reserve_months") or 0) > 0
+    ):
+        raise HTTPException(422, "Informe o custo mensal e o número de meses.")
+    return await preferences_repo.put(db, patch, settings)

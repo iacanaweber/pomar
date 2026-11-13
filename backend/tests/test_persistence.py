@@ -218,3 +218,22 @@ async def test_reserve_floor_share_zero_sobrevive_ao_roundtrip(db, settings):
 async def test_reserve_floor_share_intermediario_persiste(db, settings):
     await preferences_repo.put(db, {"reserve_floor_share": 0.35}, settings)
     assert (await preferences_repo.get(db, settings))["reserve_floor_share"] == 0.35
+
+
+async def test_piso_em_meses_nasce_desligado(db, settings):
+    """O default reproduz o piso em R$ de sempre: ninguém muda de modo sem pedir."""
+    lidas = await preferences_repo.get(db, settings)
+    assert lidas["reserve_floor_mode"] == "fixed"
+    assert lidas["reserve_monthly_cost"] is None and lidas["reserve_months"] is None
+    cols = {r["name"] for r in await db.fetchall("PRAGMA table_info(preferences)")}
+    assert {"reserve_floor_mode", "reserve_monthly_cost", "reserve_months"} <= cols
+
+
+async def test_piso_em_meses_sobrevive_ao_roundtrip(db, settings):
+    await preferences_repo.put(db, {
+        "reserve_floor_mode": "months", "reserve_monthly_cost": 5_000.0, "reserve_months": 6.0,
+    }, settings)
+    await preferences_repo.put(db, {"min_ticket": 700.0}, settings)  # patch de outro campo
+    lidas = await preferences_repo.get(db, settings)
+    assert lidas["reserve_floor_mode"] == "months"
+    assert lidas["reserve_monthly_cost"] == 5_000.0 and lidas["reserve_months"] == 6.0

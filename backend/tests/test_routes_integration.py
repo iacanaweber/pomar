@@ -234,6 +234,45 @@ def test_plan_floor_is_corrected_by_ipca(authed_client, _stub_cdi, monkeypatch):
     assert r["reserve"]["directed_now"] == 100.0  # o aporte residual que a correção provoca
 
 
+def test_piso_em_meses_exige_custo_e_meses(authed_client):
+    r = authed_client.put("/api/preferences", json={"reserve_floor_mode": "months"})
+    assert r.status_code == 422
+    assert "custo mensal" in r.json()["detail"]
+
+
+def test_piso_em_meses_e_o_mesmo_na_reserva_e_no_plantar(authed_client, _stub_cdi, monkeypatch):
+    """Um piso que muda de valor conforme a tela é pior que nenhum piso."""
+    c = authed_client
+    assert c.put("/api/preferences", json={
+        "class_targets": {"STOCK": {"AAA3": 1.0}},
+        "reserve_floor_amount": 30_000.0,
+        "reserve_floor_date": "2026-01-01",
+        "reserve_floor_index": "ipca",
+        "reserve_floor_mode": "months",
+        "reserve_monthly_cost": 4_000.0,
+        "reserve_months": 6,
+    }).status_code == 200
+    stub = _StubSgs(1.0325)
+    monkeypatch.setattr("app.api.routes_fixed_income.get_sgs", lambda: stub)
+    _stub_plan_market(monkeypatch, [_asset("AAA3", "STOCK", 10.0)], ipca_factor=1.0325)
+
+    plano = c.post("/api/plan", json={
+        "aporte": 100.0, "classes": ["STOCK"], "reserve_current": 0.0, "min_ticket": 10.0,
+    }).json()["reserve"]
+    conta = c.post("/api/fixed-income/accounts", json={
+        "name": "Caixinha", "counts_in_portfolio": True, "liquidity": "immediate",
+    }).json()["id"]
+    c.post(f"/api/fixed-income/accounts/{conta}/entries",
+           json={"kind": "balance", "amount": 1_000.0, "entry_date": "2026-05-01"})
+    reserva = c.get("/api/fixed-income/summary").json()["floor"]
+
+    assert plano["floor_nominal"] == 24_000.0  # 6 × 4.000, e não os 30.000 do modo fixo
+    assert reserva["floor_nominal"] == 24_000.0
+    assert plano["target_amount"] == reserva["floor_corrected"] == 24_780.0
+    assert reserva["floor_mode"] == "months"
+    assert reserva["monthly_cost"] == 4_000.0 and reserva["months"] == 6.0
+
+
 def test_reserve_target_retirement_seeds_renda_fixa_weight(authed_client):
     """O mecanismo aposentado vira PESO da classe, não piso: converter uma fração do
     patrimônio em um valor em R$ não teria significado."""

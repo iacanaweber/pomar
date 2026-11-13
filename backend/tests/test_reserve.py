@@ -105,3 +105,22 @@ def test_conservacao_do_aporte_com_centavos():
     for aporte, deficit in ((333.33, 111.11), (1_000.0, 999.99), (0.01, 0.02), (2_500.55, 1_250.27)):
         out = r.direct_to_floor(aporte, deficit)
         assert out["floor_directed"] + out["remaining"] == pytest.approx(aporte, abs=1e-9)
+
+
+# --- piso em meses de custo de vida ---
+
+def test_piso_fixo_e_o_valor_informado():
+    assert r.nominal_floor({"reserve_floor_amount": 30_000.0}) == 30_000.0
+
+
+def test_piso_em_meses_e_custo_vezes_meses():
+    prefs = {"reserve_floor_amount": 30_000.0, "reserve_floor_mode": "months",
+             "reserve_monthly_cost": 4_333.33, "reserve_months": 6.0}
+    assert r.nominal_floor(prefs) == 25_999.98
+
+
+def test_modo_meses_incompleto_cai_no_fixo_e_nunca_em_zero():
+    """Zerar o piso por falta de um campo tiraria a prioridade da reserva sem ninguém pedir."""
+    prefs = {"reserve_floor_amount": 30_000.0, "reserve_floor_mode": "months",
+             "reserve_monthly_cost": None, "reserve_months": 6.0}
+    assert r.nominal_floor(prefs) == 30_000.0

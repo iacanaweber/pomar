@@ -276,7 +276,7 @@ async def plan(req: PlanRequest) -> PlanResponse:
     # o piso — uma LCI travada soma no peso da classe mas não serve de emergência.
     floor_nominal = (
         req.reserve_floor if req.reserve_floor is not None
-        else float(prefs.get("reserve_floor_amount") or 0.0)
+        else reserve_svc.nominal_floor(prefs)
     )
     if req.reserve_current is not None:
         liquid_reserve = req.reserve_current

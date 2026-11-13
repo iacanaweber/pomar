@@ -329,6 +329,22 @@ _MIGRATIONS: list[tuple[int, str]] = [
         );
         """,
     ),
+    (
+        14,
+        # v14: o piso da reserva pode ser dito em MESES DE CUSTO DE VIDA em vez de R$.
+        #
+        # Um piso em R$ fixo não diz de onde veio o número; "seis meses do que eu gasto"
+        # diz, e é como uma reserva de emergência costuma ser dimensionada. O valor em R$
+        # sai de `custo mensal × meses`, e a correção pelo IPCA continua a mesma.
+        #
+        # DEFAULT 'fixed' reproduz o comportamento de hoje. Custo e meses nascem NULL
+        # ("não configurado"), e por isso a leitura distingue NULL de zero e nunca usa `or`.
+        """
+        ALTER TABLE preferences ADD COLUMN reserve_floor_mode   TEXT NOT NULL DEFAULT 'fixed';
+        ALTER TABLE preferences ADD COLUMN reserve_monthly_cost REAL;
+        ALTER TABLE preferences ADD COLUMN reserve_months       REAL;
+        """,
+    ),
 ]
 
 

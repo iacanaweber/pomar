@@ -61,7 +61,13 @@ export function useSavePreferences() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: PreferencesBody) => api.savePreferences(body),
-    onSuccess: (data) => qc.setQueryData(keys.preferences, data),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.preferences, data);
+      // O piso da reserva vem resolvido no resumo da renda fixa (valor, IPCA, modo), e
+      // ele depende das preferências: sem isto, o cartão seguia mostrando o piso antigo
+      // depois de salvar.
+      qc.invalidateQueries({ queryKey: keys.fixedIncome });
+    },
   });
 }
 

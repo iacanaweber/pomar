@@ -153,6 +153,11 @@ class FloorStatus(BaseModel):
     index_stale: bool = Field(
         False, description="O IPCA veio do último valor salvo: o Banco Central não respondeu."
     )
+    floor_mode: str = Field(
+        "fixed", description="'fixed' (R$ informado) | 'months' (custo mensal × meses)."
+    )
+    monthly_cost: Optional[float] = Field(None, description="Custo mensal (R$), no modo meses.")
+    months: Optional[float] = Field(None, description="Meses de custo, no modo meses.")
     liquid_reserve: float = 0.0
     deficit: float = 0.0
     pct_filled: float = 1.0
