@@ -81,8 +81,19 @@ class PerformanceResponse(BaseModel):
         description="Mais de uma taxa zera o valor presente dos fluxos; a devolvida é a menor.",
     )
     days: int = Field(0, description="Dias corridos entre o primeiro e o último ponto.")
-    invested: float = Field(0.0, description="Aportes líquidos no período (BRL).")
+    invested: float = Field(
+        0.0,
+        description="Dinheiro líquido que entrou no período (BRL): compras e depósitos, menos "
+        "vendas, resgates e proventos recebidos. É a soma dos fluxos da janela.",
+    )
+    dividends: float = Field(0.0, description="Proventos recebidos no período (BRL).")
+    start_value: float = Field(0.0, description="Patrimônio no início da janela (BRL).")
     current_value: float = 0.0
+    market_gain: float = Field(
+        0.0,
+        description="Variação que NÃO veio de aporte (BRL): fim − início − `invested`. Inclui "
+        "proventos e o rendimento da renda fixa.",
+    )
     window: str = Field("all", description="Janela pedida: '3m' | '6m' | '12m' | 'all'.")
     gaps: List[str] = Field(
         default_factory=list, description="Semanas sem captura dentro da série."

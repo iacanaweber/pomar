@@ -16,6 +16,13 @@ function withSign(value: number, digits: number): string {
   return `${sign}${num(Math.abs(value), digits)}`;
 }
 
+/** Dinheiro com sinal explícito -> "+R$ 1.234,56" / "−R$ 80,00". Para variação, onde o
+ *  sinal é a informação. */
+export function signedMoney(value: number, currency = "BRL"): string {
+  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
+  return `${sign}${money(Math.abs(value), currency)}`;
+}
+
 /** FRAÇÃO (0..1) -> "12,3%". Para valor já em pontos percentuais, use `pctPts`.
  *  Devolvia ponto decimal até 2026-08 — daí as sete cópias locais que faziam
  *  `.replace(".", ",")` à mão e a frase "R$ 32,45 · DY 8.7% · teto R$ 35,10". */

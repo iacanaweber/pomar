@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { PerformanceResponse } from "../types";
-import { duracao, money, pct, signedPct } from "../lib/format";
+import { duracao, money, pct, signedMoney, signedPct } from "../lib/format";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -121,6 +121,7 @@ export function PerformanceChart({
   const rendeu = data.xirr ?? data.xirr_period ?? null;
 
   const notaEstimada = notaRfEstimada(points);
+  const estimadoNoFim = points[points.length - 1]?.rf_estimated ?? null;
 
   const todos = series.flatMap((s) => s.values.filter((v): v is number => v != null));
   const min = Math.min(0, ...todos);
@@ -219,6 +220,33 @@ export function PerformanceChart({
           <strong>{money(data.current_value)}</strong>
         </div>
       </div>
+
+      {/* Numa carteira que recebe aporte todo mês o patrimônio cresce com a bolsa parada.
+          Esta frase diz quanto do crescimento foi dinheiro novo e quanto foi a carteira. */}
+      {points.length > 1 && (
+        <div className="perf-decomp">
+          <p className="flush">
+            <Tooltip metricKey="market_gain">
+              <span>No período o patrimônio variou</span>
+            </Tooltip>{" "}
+            <strong>{signedMoney(data.current_value - (data.start_value ?? 0))}</strong>:{" "}
+            <strong>{signedMoney(data.invested ?? 0)}</strong> de dinheiro que entrou e{" "}
+            <strong className={(data.market_gain ?? 0) >= 0 ? "perf-up" : "perf-down"}>
+              {signedMoney(data.market_gain ?? 0)}
+            </strong>{" "}
+            do mercado.
+          </p>
+          <p className="muted fine-print flush">
+            Entrou: compras e depósitos, menos vendas e resgates
+            {(data.dividends ?? 0) > 0 &&
+              `, menos ${money(data.dividends ?? 0)} de proventos recebidos`}
+            . O mercado inclui {(data.dividends ?? 0) > 0 ? "esses proventos e " : ""}o rendimento
+            da renda fixa.
+            {estimadoNoFim != null &&
+              ` Inclui ${money(estimadoNoFim)} de rendimento estimado da RF na última semana.`}
+          </p>
+        </div>
+      )}
 
       {poucosPontos ? (
         <PerformanceTable data={data} series={series} />

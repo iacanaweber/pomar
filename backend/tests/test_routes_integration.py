@@ -1435,6 +1435,25 @@ def test_performance_marca_o_ponto_com_renda_fixa_estimada(authed_client, monkey
     assert est["business_days"] == 7
 
 
+def test_performance_separa_aporte_e_mercado_ao_centavo(authed_client, monkeypatch):
+    """fim − início = dinheiro que entrou + mercado, sem resíduo, e o provento recebido
+    fica do lado do mercado."""
+    c = authed_client
+    _semear_serie(c, monkeypatch, [
+        ("2026-05-10", 10_000.00, []),
+        ("2026-05-17", 11_050.33, [
+            {"type": "BUY", "value": 1_000.10, "fee": 0.0, "date": "2026-05-13"},
+            {"type": "DIVIDEND", "value": 40.20, "fee": 0.0, "date": "2026-05-14"},
+        ]),
+    ])
+    d = c.get("/api/performance").json()
+    assert d["start_value"] == 10_000.00
+    assert d["invested"] == pytest.approx(959.90, abs=1e-9)
+    assert d["dividends"] == pytest.approx(40.20, abs=1e-9)
+    assert d["market_gain"] == pytest.approx(90.43, abs=1e-9)
+    assert round(d["invested"] + d["market_gain"], 2) == round(11_050.33 - 10_000.00, 2)
+
+
 def test_performance_avisa_com_menos_de_quatro_pontos(authed_client, monkeypatch):
     c = authed_client
     _semear_serie(c, monkeypatch, [("2026-05-11", 10_000.0, []), ("2026-05-18", 10_100.0, [])])

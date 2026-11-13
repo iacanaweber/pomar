@@ -2779,6 +2779,14 @@ select {
   font-size: var(--fs-20);
   font-variant-numeric: tabular-nums;
 }
+/* Aporte × mercado: a frase que separa o dinheiro novo do que a carteira rendeu. */
+.perf-decomp {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
 .perf-up {
   color: var(--green);
 }

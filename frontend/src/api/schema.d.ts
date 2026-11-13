@@ -1672,15 +1672,33 @@ export interface components {
       days: number;
       /**
        * Invested
-       * @description Aportes líquidos no período (BRL).
+       * @description Dinheiro líquido que entrou no período (BRL): compras e depósitos, menos vendas, resgates e proventos recebidos. É a soma dos fluxos da janela.
        * @default 0
        */
       invested: number;
+      /**
+       * Dividends
+       * @description Proventos recebidos no período (BRL).
+       * @default 0
+       */
+      dividends: number;
+      /**
+       * Start Value
+       * @description Patrimônio no início da janela (BRL).
+       * @default 0
+       */
+      start_value: number;
       /**
        * Current Value
        * @default 0
        */
       current_value: number;
+      /**
+       * Market Gain
+       * @description Variação que NÃO veio de aporte (BRL): fim − início − `invested`. Inclui proventos e o rendimento da renda fixa.
+       * @default 0
+       */
+      market_gain: number;
       /**
        * Window
        * @description Janela pedida: '3m' | '6m' | '12m' | 'all'.

@@ -19,6 +19,7 @@ from app.repositories import labels_repo, preferences_repo, weekly_repo
 from app.services import benchmarks as bm
 from app.services import indexers as indexers_svc
 from app.services import twr, weekly
+from app.util import from_cents, to_cents
 
 router = APIRouter()
 
@@ -175,6 +176,18 @@ async def performance(
         else None
     )
 
+    # Aporte × mercado: a variação do patrimônio na janela, separada no que entrou de fora
+    # e no que o mercado fez. Os fluxos já vêm no sinal do TWR, em que provento é SAÍDA
+    # (o dinheiro deixa o que é medido), então `investido` é o dinheiro líquido que entrou
+    # e o provento aparece do lado do mercado. Em centavos, para a identidade
+    # fim − início = investido + mercado fechar sem resíduo.
+    valor_inicial = pontos[0]["total_value"]
+    investido = sum(to_cents(float(f.get("amount", 0))) for f in fluxos)
+    proventos = sum(
+        abs(to_cents(float(f.get("amount", 0))))
+        for f in fluxos if str(f.get("kind", "")).upper() == "DIVIDEND"
+    )
+
     if serie_curta:
         warnings.append(
             f"A janela pedida é de {WINDOW_LABEL[window]}; a série tem {_duracao(dias)}."
@@ -197,8 +210,10 @@ async def performance(
         points=saida_pontos, benchmarks=series, composite_weights=pesos,
         twr=rebase, twr_annualized=twr.annualize(rebase, dias), xirr=xirr,
         xirr_period=xirr_period, xirr_ambiguous=bool(mwr and mwr["ambiguous"]), days=dias,
-        invested=round(sum(float(f.get("amount", 0)) for f in fluxos), 2),
-        current_value=valor_final, window=window, gaps=buracos, warnings=warnings,
+        invested=from_cents(investido), dividends=from_cents(proventos),
+        start_value=valor_inicial, current_value=valor_final,
+        market_gain=from_cents(to_cents(valor_final) - to_cents(valor_inicial) - investido),
+        window=window, gaps=buracos, warnings=warnings,
     )
 
 

@@ -9,6 +9,7 @@ import {
   parseBRL,
   pct,
   pctPts,
+  signedMoney,
   signedPct,
   signedPp,
 } from "./format";
@@ -125,5 +126,14 @@ describe("monthBR", () => {
   it("abrevia o mês em português", () => {
     expect(monthBR("2026-09")).toBe("set/2026");
     expect(monthBR("2027-01")).toBe("jan/2027");
+  });
+});
+
+describe("signedMoney", () => {
+  it("põe o sinal antes da moeda, com o menos tipográfico", () => {
+    // O espaço depois de "R$" é o não-quebrável (U+00A0) do Intl, como em `money`.
+    expect(signedMoney(1234.56)).toBe("+R$\u00a01.234,56");
+    expect(signedMoney(-80)).toBe("−R$\u00a080,00");
+    expect(signedMoney(0)).toBe("R$\u00a00,00");
   });
 });

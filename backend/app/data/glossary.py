@@ -106,6 +106,17 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "tem aporte. O XIRR ao lado responde outra pergunta: quanto o SEU dinheiro rendeu. "
         "Com menos de um ano de série nada é anualizado: o número é o retorno do período.",
     },
+    "market_gain": {
+        "label": "Aporte × mercado",
+        "definition": "A variação do patrimônio na janela, separada em duas partes: o dinheiro "
+        "líquido que entrou (compras e depósitos, menos vendas, resgates e proventos "
+        "recebidos) e o resto, que é o que o mercado fez.",
+        "source": "calculado: patrimônio final − patrimônio inicial − soma dos fluxos da janela",
+        "interpretation": "Numa carteira que recebe aporte todo mês, o patrimônio cresce mesmo "
+        "com a bolsa parada. Esta conta mostra quanto do crescimento foi seu dinheiro novo. "
+        "Os proventos ficam do lado do mercado, porque são retorno; o rendimento da renda "
+        "fixa também.",
+    },
     "xirr": {
         "label": "Quanto o seu dinheiro rendeu",
         "definition": "Retorno ponderado pelo dinheiro (XIRR): a taxa que, aplicada a cada "
