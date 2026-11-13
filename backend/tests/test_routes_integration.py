@@ -1454,6 +1454,48 @@ def test_performance_separa_aporte_e_mercado_ao_centavo(authed_client, monkeypat
     assert round(d["invested"] + d["market_gain"], 2) == round(11_050.33 - 10_000.00, 2)
 
 
+def _meses_atras(k):
+    """Dia 10 do k-ésimo mês completo antes do corrente, em ISO."""
+    from datetime import date
+    hoje = date.today()
+    ano, mes = hoje.year, hoje.month
+    for _ in range(k):
+        ano, mes = (ano - 1, 12) if mes == 1 else (ano, mes - 1)
+    return date(ano, mes, 10).isoformat()
+
+
+def test_ritmo_de_aporte_soma_ghostfolio_e_renda_fixa(authed_client, monkeypatch):
+    c = authed_client
+
+    class _GF:
+        async def get_activities(self):
+            return [{"type": "BUY", "value": v, "fee": 0.0, "date": _meses_atras(k)}
+                    for k, v in ((3, 2_000.0), (2, 2_000.0), (1, 1_000.0))]
+
+    monkeypatch.setattr("app.api.routes_performance.get_ghostfolio", lambda: _GF())
+    conta = c.post("/api/fixed-income/accounts", json={
+        "name": "Caixinha", "counts_in_portfolio": True, "liquidity": "immediate",
+    }).json()["id"]
+    c.post(f"/api/fixed-income/accounts/{conta}/entries",
+           json={"kind": "deposit", "amount": 500.0, "entry_date": _meses_atras(1)})
+    d = c.get("/api/contributions/pace").json()
+    assert [m["net"] for m in d["months"]] == [2_000.0, 2_000.0, 1_500.0]
+    assert d["pace"] == 2_000.0 and d["pace_months"] == 3
+    assert d["reference_source"] == "median" and d["slow"] is False
+
+
+def test_ritmo_sem_ghostfolio_nao_inventa_numero(authed_client, monkeypatch):
+    """Só a renda fixa daria um ritmo menor com cara de certo."""
+    class _GF:
+        async def get_activities(self):
+            raise RuntimeError("sem rede")
+
+    monkeypatch.setattr("app.api.routes_performance.get_ghostfolio", lambda: _GF())
+    d = authed_client.get("/api/contributions/pace").json()
+    assert d["pace"] is None and d["months"] == []
+    assert any("Ghostfolio" in w for w in d["warnings"])
+
+
 def test_performance_avisa_com_menos_de_quatro_pontos(authed_client, monkeypatch):
     c = authed_client
     _semear_serie(c, monkeypatch, [("2026-05-11", 10_000.0, []), ("2026-05-18", 10_100.0, [])])

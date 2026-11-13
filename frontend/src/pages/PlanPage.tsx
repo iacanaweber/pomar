@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError } from "../api/client";
 import {
+  useContributionPace,
   useFixedIncome,
   usePlan,
   usePlanLatest,
@@ -25,6 +26,7 @@ export function PlanPage() {
   const latest = usePlanLatest();
   const portfolio = usePortfolio();
   const fixedIncome = useFixedIncome();
+  const pace = useContributionPace();
   const [lastReq, setLastReq] = useState<PlanRequest | null>(null);
 
   // Plano recém-gerado tem prioridade; senão, o último plano PERSISTIDO — gerar plano,
@@ -75,6 +77,11 @@ export function PlanPage() {
               comparison={comparison}
               coberturaLegado={result?.legacy?.gap_coverage}
               gapLegado={result?.legacy?.gap}
+              paraOAlvo={{
+                ritmo: pace.data,
+                floorDeficit: fixedIncome.data?.floor?.deficit ?? 0,
+                floorShare: preferences.data?.reserve_floor_share ?? 1,
+              }}
             />
           )}
         </aside>

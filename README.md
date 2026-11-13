@@ -140,6 +140,23 @@ O teto é teto, não cota: com o piso já composto não há déficit e ele não 
 Como a compra de renda fixa é manual, a saída é uma instrução em reais (nunca quantidade de
 cotas), com atalho para lançar o novo saldo na conta sugerida.
 
+### Quanto falta, em tempo
+
+A coluna **Falta** diz quanto cada classe pede hoje, mas somá-la não dá o aporte
+necessário: cada real aportado aumenta o patrimônio, e com ele o alvo das outras classes.
+Embaixo da tabela, a linha **"Para chegar ao alvo sem vender"** dá o total certo. Sem
+vender, a classe mais acima do peso só volta a ele quando o resto cresce, então o
+patrimônio final é `max(capital da classe ÷ peso)`, com o déficit do piso somado à renda
+fixa. O total é calculado sobre o capital que segue o alvo: o legado fica de lado e é
+informado.
+
+O prazo usa o **ritmo de aporte** real: a mediana do dinheiro líquido que entrou nos três
+últimos meses completos, contando compras e vendas do Ghostfolio e aportes e resgates da
+renda fixa, com os proventos descontados. A mediana impede que um 13º aportado de uma vez
+encurte o prazo por três meses. Quando o piso tem teto por aporte, o prazo é o maior entre
+o do total e o do piso no ritmo dele. Tudo a preço constante, sem projeção de
+rentabilidade. "Ritmo abaixo do habitual" só aparece com dois meses lentos seguidos.
+
 ---
 
 ## Curva de rendimento

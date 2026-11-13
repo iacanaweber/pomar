@@ -2405,6 +2405,15 @@ select {
   font-size: var(--fs-13);
   margin: 0;
 }
+/* O total sem vender e o prazo: frase de leitura, no piso de 14px; a explicação vem
+   em nota de apoio logo abaixo. */
+.cmp-para-o-alvo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
 
 .cmp-rows {
   list-style: none;

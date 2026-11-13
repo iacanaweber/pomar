@@ -277,3 +277,116 @@ export function buildComparison(
     hasTarget: targetPctByTicker.size > 0 || rfTargetPct > 0,
   };
 }
+
+/** Quanto aporte, sem vender nada, leva TODAS as classes com meta até ela. */
+export interface ToTarget {
+  /** Aporte mínimo (R$), a preço constante. Zero quando já está no alvo. */
+  amount: number;
+  /** Classe que define o valor: a mais acima do alvo, ou a renda fixa quando é o piso da
+   *  reserva que manda. `null` quando já está no alvo. */
+  bindingCls: string | null;
+  /** O piso da reserva é que define o valor (e não o peso da renda fixa). */
+  floorBinds: boolean;
+  /** Capital fora do alvo, deixado de lado na conta (R$). */
+  excluded: number;
+}
+
+/** Aporte mínimo, sem vender, para cada classe com meta chegar ao seu peso.
+ *
+ *  Com capital alinhado `a_i` por classe e peso `w_i`, o patrimônio alinhado final `B`
+ *  precisa satisfazer `a_i ≤ w_i·B` para toda classe, porque nada é vendido: quem já
+ *  está acima do peso só volta a ele quando o resto cresce. Então `B = max(a_i / w_i)`,
+ *  e o aporte é `B − Σa_i`. A classe do máximo é a que DITA o prazo, e a tela a nomeia:
+ *  sem isso, um número grande parece "carteira muito longe do alvo" quando é uma classe
+ *  só, acima do peso, esperando o resto crescer.
+ *
+ *  **O piso da reserva** exige que a renda fixa receba pelo menos o déficit dele, o que
+ *  entra como `(a_rf + déficit) / w_rf` no máximo. É o mesmo limite do motor de aporte;
+ *  o teto do piso por aporte só muda o RITMO em que ele se cumpre, não o total.
+ *
+ *  **O legado fica de fora** (avaliação §5: o legado não conta como progresso). Ele não
+ *  tem peso, então sem vender nunca é diluído a zero, e contá-lo tornaria a meta
+ *  inalcançável por definição. Por isso o número é um PISO: com o legado na base dos
+ *  alvos, o motor ainda manda dinheiro para a classe que dita o prazo antes do fim.
+ *
+ *  Por classe, e não por ativo: é a escala da tabela onde a linha aparece. Dentro de uma
+ *  classe, o motor distribui pelo déficit de cada item da cesta.
+ *
+ *  `null` sem alvo ou quando as metas não somam 100%: sem um alvo coerente, prazo não
+ *  significa nada.
+ */
+export function contributionToTarget(c: Comparison, floorDeficit = 0): ToTarget | null {
+  if (!c.hasTarget || Math.abs(c.targetSumPct - 100) > 0.5) return null;
+  const alinhado = new Map<string, number>();
+  for (const r of c.rows) alinhado.set(r.cls, (alinhado.get(r.cls) ?? 0) + r.currentValue);
+
+  let excluded = c.legacyValue;
+  let soma = 0;
+  let base = 0; // patrimônio alinhado final, com o piso
+  let semPiso = 0; // o mesmo, se o piso não existisse
+  let binding: string | null = null;
+  for (const b of c.byClass) {
+    const w = b.targetPct / 100;
+    const a = b.cls === RENDA_FIXA ? b.currentValue : (alinhado.get(b.cls) ?? 0);
+    if (w <= 0) {
+      // Renda fixa sem meta é capital fora do alvo, como o legado; as classes de renda
+      // variável sem meta já estão inteiras no legado.
+      if (b.cls === RENDA_FIXA) excluded += a;
+      continue;
+    }
+    soma += a;
+    const piso = b.cls === RENDA_FIXA ? Math.max(0, floorDeficit) : 0;
+    semPiso = Math.max(semPiso, a / w);
+    if ((a + piso) / w > base) {
+      base = (a + piso) / w;
+      binding = b.cls;
+    }
+  }
+  const amount = round2(Math.max(0, base - soma));
+  const noAlvo = amount < 1;
+  return {
+    amount: noAlvo ? 0 : amount,
+    bindingCls: noAlvo ? null : binding,
+    // O piso dita o valor quando, sem ele, o patrimônio final seria menor.
+    floorBinds: !noAlvo && binding === RENDA_FIXA && base - semPiso >= 1,
+    excluded: round2(excluded),
+  };
+}
+
+/** Meses até `amount` no ritmo `pace` (R$/mês), arredondado para cima. `null` sem ritmo. */
+export function monthsAtPace(amount: number, pace: number | null | undefined): number | null {
+  if (pace == null || pace <= 0) return null;
+  if (amount <= 0) return 0;
+  return Math.ceil(amount / pace);
+}
+
+export interface Prazo {
+  /** Meses até o alvo, no ritmo dado. `null` sem ritmo, ou quando o piso não recebe
+   *  aporte nenhum e por isso nunca fecha. */
+  months: number | null;
+  /** O piso da reserva fecha por último: o teto dele por aporte é que dita o prazo. */
+  floorSetsPace: boolean;
+}
+
+/** Prazo até o alvo: o total no ritmo, OU o piso no ritmo dele, o que demorar mais.
+ *
+ *  O piso recebe no máximo `floorShare` de cada aporte ("máximo do aporte para o piso").
+ *  Com um déficit grande e um teto baixo, o total necessário pode chegar antes do piso
+ *  fechar, e um prazo calculado só pelo total sairia otimista. No caso real que motivou
+ *  isto, o total pedia uns 6 meses e o piso, a 15% por aporte, uns 11.
+ */
+export function monthsToTarget(
+  alvo: ToTarget,
+  pace: number | null | undefined,
+  floorDeficit: number,
+  floorShare: number,
+): Prazo {
+  const total = monthsAtPace(alvo.amount, pace);
+  if (total == null || pace == null) return { months: null, floorSetsPace: false };
+  if (floorDeficit <= 0) return { months: total, floorSetsPace: false };
+  if (floorShare <= 0) return { months: null, floorSetsPace: true };
+  const piso = monthsAtPace(floorDeficit, pace * Math.min(1, floorShare)) ?? 0;
+  return piso > total
+    ? { months: piso, floorSetsPace: true }
+    : { months: total, floorSetsPace: false };
+}

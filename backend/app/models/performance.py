@@ -100,3 +100,33 @@ class PerformanceResponse(BaseModel):
     )
     warnings: List[str] = Field(default_factory=list)
     currency: str = "BRL"
+
+
+class MonthlyContribution(BaseModel):
+    month: str = Field(..., description="Mês 'yyyy-mm' (só meses completos).")
+    net: float = Field(
+        ..., description="Dinheiro líquido que entrou (BRL): compras e depósitos, menos "
+        "vendas, resgates e proventos."
+    )
+    dividends: float = Field(0.0, description="Proventos recebidos no mês (BRL).")
+    gross: float = Field(..., description="`net` + proventos: comparável ao aporte habitual.")
+
+
+class ContributionPace(BaseModel):
+    """Ritmo de aporte. Base do "≈ N meses para chegar ao alvo", medido do lado
+    conservador: mediana do dinheiro LÍQUIDO dos últimos meses completos."""
+
+    months: List[MonthlyContribution] = Field(default_factory=list)
+    pace: Optional[float] = Field(
+        None, description="Mediana mensal de `net` nos últimos 3 meses completos (BRL). None "
+        "sem dado ou sem dinheiro entrando."
+    )
+    pace_months: int = Field(0, description="Quantos meses entraram na mediana.")
+    reference: Optional[float] = Field(None, description="Aporte habitual (BRL).")
+    reference_source: Optional[str] = Field(
+        None, description="'aporte_default' (o do Plantar) | 'median' (mediana dos meses)."
+    )
+    slow: bool = Field(
+        False, description="Os dois últimos meses completos abaixo de 75% do habitual."
+    )
+    warnings: List[str] = Field(default_factory=list)

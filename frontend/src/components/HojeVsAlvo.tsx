@@ -1,6 +1,13 @@
-import { AT_TARGET_PP, type Comparison, type ComparisonRow } from "../lib/comparison";
+import {
+  AT_TARGET_PP,
+  contributionToTarget,
+  monthsToTarget,
+  type Comparison,
+  type ComparisonRow,
+} from "../lib/comparison";
 import { ALLOCATION_CLASSES, byWeightDesc, CLASS_LABEL, RENDA_FIXA } from "../lib/classes";
-import { money, pctPts, signedPp } from "../lib/format";
+import { money, pct, pctPts, signedPp } from "../lib/format";
+import type { ContributionPace } from "../types";
 import { classHue, step } from "../lib/viz";
 
 /** "Onde estou" contra "onde eu quis estar", em duas barras e uma tabela.
@@ -58,12 +65,21 @@ export function HojeVsAlvo({
   comparison,
   coberturaLegado,
   gapLegado,
+  paraOAlvo,
 }: {
   comparison: Comparison;
   /** Fração do gap que a venda do legado cobriria (0..1+), quando o plano calculou.
    *  Aritmética, NÃO sugestão de venda — o app não recomenda vender nada. */
   coberturaLegado?: number | null;
   gapLegado?: number | null;
+  /** Ritmo de aporte e déficit do piso: com eles, a linha "para chegar ao alvo sem
+   *  vender" aparece embaixo da tabela. Sem eles, não aparece. */
+  paraOAlvo?: {
+    ritmo: ContributionPace | undefined;
+    floorDeficit: number;
+    /** "Máximo do aporte para o piso" (0..1). */
+    floorShare: number;
+  };
 }) {
   const { rows, legacy, byClass, totalValue, legacyValue, legacyPct, targetSumPct, hasTarget } =
     comparison;
@@ -141,7 +157,93 @@ export function HojeVsAlvo({
         </p>
       )}
       <TabelaPorClasse classes={classes} />
+      {paraOAlvo && (
+        <ParaOAlvo
+          comparison={comparison}
+          ritmo={paraOAlvo.ritmo}
+          floorDeficit={paraOAlvo.floorDeficit}
+          floorShare={paraOAlvo.floorShare}
+        />
+      )}
     </section>
+  );
+}
+
+/** "Quanto falta, em tempo." A coluna Falta diz quanto cada classe pede HOJE; somar a
+ *  coluna não dá o aporte necessário, porque cada real aportado aumenta o patrimônio e
+ *  com ele o alvo das outras classes. Esta linha dá o total certo, sem vender, e o prazo
+ *  no ritmo em que o dinheiro de fato tem entrado, a preço constante. Sem projeção de
+ *  rentabilidade: prazo otimista é defeito.
+ *
+ *  A segunda linha diz QUEM dita o valor e o prazo. Sem ela, um número grande parece
+ *  "carteira muito longe do alvo" quando é uma classe só, ou o piso da reserva. */
+function ParaOAlvo({
+  comparison,
+  ritmo,
+  floorDeficit,
+  floorShare,
+}: {
+  comparison: Comparison;
+  ritmo: ContributionPace | undefined;
+  floorDeficit: number;
+  floorShare: number;
+}) {
+  const alvo = contributionToTarget(comparison, floorDeficit);
+  if (!alvo) return null;
+  if (alvo.amount === 0) {
+    return <p className="muted cmp-note">No alvo por classe: nenhum aporte pendente.</p>;
+  }
+  const pace = ritmo?.pace ?? null;
+  const prazo = monthsToTarget(alvo, pace, floorDeficit, floorShare);
+  const nomeDaClasse = alvo.bindingCls ? (CLASS_LABEL[alvo.bindingCls] ?? alvo.bindingCls) : "";
+  const teto = pct(Math.min(1, floorShare), 0);
+
+  const quemDitaOValor = alvo.floorBinds
+    ? `Quem dita o valor é o piso da reserva: a renda fixa ainda precisa de ${money(
+        floorDeficit,
+      )}, e as outras classes crescem junto para manter os pesos.`
+    : `Quem dita o valor é ${nomeDaClasse}, a classe mais acima do peso: ela só volta ao alvo quando o resto crescer.`;
+  const quemDitaOPrazo = !prazo.floorSetsPace
+    ? ""
+    : prazo.months == null
+      ? " O piso não recebe aporte (máximo do aporte para o piso em 0%), e sem isso o alvo não fecha."
+      : ` O prazo é o do piso: ele recebe no máximo ${teto} de cada aporte e fecha por último.`;
+
+  return (
+    <div className="cmp-para-o-alvo">
+      <p className="flush">
+        Para chegar ao alvo sem vender: pelo menos <strong>{money(alvo.amount)}</strong> de aporte
+        {prazo.months != null && pace != null && ritmo ? (
+          <>
+            , <strong>≈ {prazo.months === 1 ? "1 mês" : `${prazo.months} meses`}</strong> no seu
+            ritmo ({money(pace)}/mês, mediana{" "}
+            {ritmo.pace_months === 1 ? "do último mês" : `dos últimos ${ritmo.pace_months} meses`}
+            ), a preço constante.
+          </>
+        ) : (
+          <>, a preço constante.</>
+        )}
+      </p>
+      <p className="muted fine-print flush">
+        {quemDitaOValor}
+        {quemDitaOPrazo}
+        {alvo.excluded > 0 &&
+          ` Conta só o capital que segue o alvo; ${money(alvo.excluded)} fora dele fica de lado.`}
+      </p>
+      {ritmo && pace == null && (
+        <p className="muted fine-print flush">
+          {ritmo.warnings?.[0] ??
+            "Sem aporte líquido nos últimos meses: não dá para estimar o prazo."}
+        </p>
+      )}
+      {ritmo?.slow && ritmo.reference != null && (
+        <p className="muted fine-print flush">
+          Ritmo abaixo do habitual: os dois últimos meses ficaram abaixo de 75% de{" "}
+          {money(ritmo.reference)}
+          {ritmo.reference_source === "aporte_default" ? ", o aporte do Plantar" : ""}.
+        </p>
+      )}
+    </div>
   );
 }
 

@@ -11,6 +11,8 @@ from app.config import get_settings
 from app.deps import get_brapi, get_cache, get_db, get_ghostfolio, get_sgs
 from app.models.performance import (
     BenchmarkSeries,
+    ContributionPace,
+    MonthlyContribution,
     PerformanceResponse,
     RfEstimate,
     WeeklyPoint,
@@ -18,6 +20,7 @@ from app.models.performance import (
 from app.repositories import labels_repo, preferences_repo, weekly_repo
 from app.services import benchmarks as bm
 from app.services import indexers as indexers_svc
+from app.services import pace as pace_svc
 from app.services import twr, weekly
 from app.util import from_cents, to_cents
 
@@ -214,6 +217,49 @@ async def performance(
         start_value=valor_inicial, current_value=valor_final,
         market_gain=from_cents(to_cents(valor_final) - to_cents(valor_inicial) - investido),
         window=window, gaps=buracos, warnings=warnings,
+    )
+
+
+@router.get("/contributions/pace", response_model=ContributionPace)
+async def contribution_pace() -> ContributionPace:
+    """Quanto dinheiro novo entra por mês, das duas fontes: as compras e vendas do
+    Ghostfolio e os aportes e resgates da renda fixa.
+
+    Sem as transações do Ghostfolio não há ritmo: a renda fixa sozinha daria um número
+    menor e com cara de certo, e um prazo calculado com ele seria mentira.
+    """
+    db = get_db()
+    try:
+        rv = twr.normalize_flows(await get_ghostfolio().get_activities())
+    except Exception as exc:  # noqa: BLE001
+        return ContributionPace(warnings=[
+            f"Transações do Ghostfolio ilegíveis ({exc}). Sem elas não há ritmo de aporte."
+        ])
+    try:
+        rf = await weekly.fixed_income_flows(db)
+    except Exception as exc:  # noqa: BLE001
+        return ContributionPace(warnings=[
+            f"Lançamentos da renda fixa ilegíveis ({exc}). Sem eles não há ritmo de aporte."
+        ])
+
+    meses = pace_svc.monthly_contributions(rv + rf, weekly._hoje())
+    ultimos = meses[-pace_svc.PACE_MONTHS:]
+    prefs = await preferences_repo.get(db, get_settings())
+    ref, origem = pace_svc.reference(meses, prefs.get("aporte_default"))
+    avisos: List[str] = []
+    if 0 < len(ultimos) < pace_svc.PACE_MONTHS:
+        avisos.append(
+            f"Ritmo medido em {len(ultimos)} mês{'es' if len(ultimos) > 1 else ''} completo"
+            f"{'s' if len(ultimos) > 1 else ''}: a carteira é mais nova que a janela de três."
+        )
+    return ContributionPace(
+        months=[MonthlyContribution(**m) for m in meses],
+        pace=pace_svc.pace(meses),
+        pace_months=len(ultimos),
+        reference=ref,
+        reference_source=origem,
+        slow=pace_svc.is_slow(meses, ref),
+        warnings=avisos,
     )
 
 

@@ -24,6 +24,7 @@ export type YocPoint = Schemas["YocPoint"];
 
 // --- curva de rendimento (TWR semanal) ---
 export type PerformanceResponse = Schemas["PerformanceResponse"];
+export type ContributionPace = Schemas["ContributionPace"];
 
 // --- Planos salvos e radar da watchlist (v4) ---
 export type RadarResponse = Schemas["RadarResponse"];

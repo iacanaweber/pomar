@@ -17,6 +17,7 @@ import type {
   LabelDimension,
   LabelOut,
   PerformanceResponse,
+  ContributionPace,
   PlanRequest,
   PlanResponse,
   Portfolio,
@@ -161,6 +162,9 @@ export const api = {
   // curva de rendimento (TWR semanal contra os índices)
   performance: (window = "all") =>
     request<PerformanceResponse>(`/api/performance?window=${window}`, {}, 30000),
+
+  // ritmo de aporte (lê as transações do Ghostfolio, por isso o timeout maior)
+  contributionPace: () => request<ContributionPace>("/api/contributions/pace", {}, 30000),
 
   // radar da watchlist (preço-teto de todos os observados)
   watchlistRadar: () => request<RadarResponse>("/api/watchlist/radar", {}, 60000),

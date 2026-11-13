@@ -557,6 +557,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/contributions/pace": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Contribution Pace
+     * @description Quanto dinheiro novo entra por mês, das duas fontes: as compras e vendas do
+     *     Ghostfolio e os aportes e resgates da renda fixa.
+     *
+     *     Sem as transações do Ghostfolio não há ritmo: a renda fixa sozinha daria um número
+     *     menor e com cara de certo, e um prazo calculado com ele seria mentira.
+     */
+    get: operations["contribution_pace_api_contributions_pace_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/performance/capture": {
     parameters: {
       query?: never;
@@ -983,6 +1007,44 @@ export interface components {
        * @description Retorno acumulado em cada ponto da série, na mesma base do TWR.
        */
       values?: (number | null)[];
+    };
+    /**
+     * ContributionPace
+     * @description Ritmo de aporte. Base do "≈ N meses para chegar ao alvo", medido do lado
+     *     conservador: mediana do dinheiro LÍQUIDO dos últimos meses completos.
+     */
+    ContributionPace: {
+      /** Months */
+      months?: components["schemas"]["MonthlyContribution"][];
+      /**
+       * Pace
+       * @description Mediana mensal de `net` nos últimos 3 meses completos (BRL). None sem dado ou sem dinheiro entrando.
+       */
+      pace?: number | null;
+      /**
+       * Pace Months
+       * @description Quantos meses entraram na mediana.
+       * @default 0
+       */
+      pace_months: number;
+      /**
+       * Reference
+       * @description Aporte habitual (BRL).
+       */
+      reference?: number | null;
+      /**
+       * Reference Source
+       * @description 'aporte_default' (o do Plantar) | 'median' (mediana dos meses).
+       */
+      reference_source?: string | null;
+      /**
+       * Slow
+       * @description Os dois últimos meses completos abaixo de 75% do habitual.
+       * @default false
+       */
+      slow: boolean;
+      /** Warnings */
+      warnings?: string[];
     };
     /** EntryIn */
     EntryIn: {
@@ -1618,6 +1680,30 @@ export interface components {
     LoginBody: {
       /** Password */
       password: string;
+    };
+    /** MonthlyContribution */
+    MonthlyContribution: {
+      /**
+       * Month
+       * @description Mês 'yyyy-mm' (só meses completos).
+       */
+      month: string;
+      /**
+       * Net
+       * @description Dinheiro líquido que entrou (BRL): compras e depósitos, menos vendas, resgates e proventos.
+       */
+      net: number;
+      /**
+       * Dividends
+       * @description Proventos recebidos no mês (BRL).
+       * @default 0
+       */
+      dividends: number;
+      /**
+       * Gross
+       * @description `net` + proventos: comparável ao aporte habitual.
+       */
+      gross: number;
     };
     /**
      * PerformanceResponse
@@ -3405,6 +3491,26 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  contribution_pace_api_contributions_pace_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ContributionPace"];
         };
       };
     };

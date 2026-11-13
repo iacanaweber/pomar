@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ApiError } from "../api/client";
 import {
   useExposure,
+  useContributionPace,
   useFixedIncome,
   usePerformance,
   usePortfolio,
@@ -83,7 +84,8 @@ export function PortfolioPage() {
   const exposure = useExposure();
   const [perfWindow, setPerfWindow] = useState<string>("all");
   const performance = usePerformance(perfWindow);
-  const fixedIncome = useFixedIncome(); // só pelo CDI de referência (SGS/BCB)
+  const fixedIncome = useFixedIncome(); // CDI de referência e déficit do piso
+  const pace = useContributionPace();
   const preferences = usePreferences();
   // abre na comparação: "como estou em relação ao que planejei" é a pergunta da aba
   const [by, setBy] = useState<GroupBy>("target");
@@ -240,7 +242,14 @@ export function PortfolioPage() {
               Plantar, mesma conta — o desvio tem de bater entre as duas telas. */}
           <div className="pf-target-layout">
             <div className="pf-target-diag">
-              <HojeVsAlvo comparison={comparison} />
+              <HojeVsAlvo
+                comparison={comparison}
+                paraOAlvo={{
+                  ritmo: pace.data,
+                  floorDeficit: fixedIncome.data?.floor?.deficit ?? 0,
+                  floorShare: preferences.data?.reserve_floor_share ?? 1,
+                }}
+              />
             </div>
             <PortfolioVsTarget comparison={comparison} />
           </div>

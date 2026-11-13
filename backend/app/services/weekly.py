@@ -129,15 +129,21 @@ async def _all_flows(ghostfolio, db: Database) -> tuple[List[Dict[str, Any]], Li
             "neutralizados e o retorno sai superestimado."
         )
     try:
-        contas = await fixed_income_repo.list_accounts(db, include_archived=True)
-        for acc in contas:
-            if not fi.counts_in_portfolio(acc):
-                continue
-            entries = await fixed_income_repo.list_entries(db, acc["id"])
-            fluxos += twr.fixed_income_flows(entries)
+        fluxos += await fixed_income_flows(db)
     except Exception as exc:  # noqa: BLE001
         avisos.append(f"Lançamentos da renda fixa ilegíveis ({exc}).")
     return fluxos, avisos
+
+
+async def fixed_income_flows(db: Database) -> List[Dict[str, Any]]:
+    """Aportes e resgates das contas de renda fixa que contam na carteira, arquivadas
+    incluídas: o dinheiro que entrou nelas entrou, mesmo que a conta tenha fechado."""
+    fluxos: List[Dict[str, Any]] = []
+    for acc in await fixed_income_repo.list_accounts(db, include_archived=True):
+        if not fi.counts_in_portfolio(acc):
+            continue
+        fluxos += twr.fixed_income_flows(await fixed_income_repo.list_entries(db, acc["id"]))
+    return fluxos
 
 
 async def collect_benchmarks(db: Database, brapi, sgs, when: date) -> Dict[str, Any]:

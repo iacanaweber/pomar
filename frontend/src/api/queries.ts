@@ -18,6 +18,7 @@ export const keys = {
   watchlist: ["watchlist"] as const,
   income: ["income"] as const,
   fixedIncome: ["fixed-income"] as const,
+  contributionPace: ["contribution-pace"] as const,
   planLatest: ["plan-latest"] as const,
   watchlistRadar: ["watchlist-radar"] as const,
   labels: ["labels"] as const,
@@ -210,6 +211,15 @@ export const usePerformance = (window = "all") =>
   useQuery({
     queryKey: [...keys.performance, window],
     queryFn: () => api.performance(window),
+    staleTime: 30 * 60 * 1000,
+  });
+
+/** Ritmo de aporte dos últimos meses completos. Só muda quando entra transação nova, e o
+ *  mês corrente nem conta: cache de 30 minutos. */
+export const useContributionPace = () =>
+  useQuery({
+    queryKey: keys.contributionPace,
+    queryFn: api.contributionPace,
     staleTime: 30 * 60 * 1000,
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildComparison } from "./comparison";
+import { buildComparison, contributionToTarget, monthsAtPace, monthsToTarget } from "./comparison";
 
 const pos = (ticker: string, asset_class: string, value: number) => ({
   ticker,
@@ -427,5 +427,126 @@ describe("buildComparison", () => {
       expect(legacyRow(c, "MGLU3").portfolioPct).toBe(25);
       expect(legacyRow(c, "MGLU3").currentPct).toBe(0);
     });
+  });
+});
+
+describe("contributionToTarget: aporte mínimo para chegar ao alvo sem vender", () => {
+  // Ações 60% / FIIs 40%, um ticker por classe
+  const T = { STOCK: 0.6, FII: 0.4, ETF: 0, BDR: 0 };
+  const B = { STOCK: { AAA3: 1.0 }, FII: { CCC11: 1.0 } };
+
+  it("a classe mais acima do peso dita o valor", () => {
+    // 600 em ações e 200 em FIIs: ações estão acima dos 60%. Elas só voltam ao peso com
+    // patrimônio de 600 / 0,6 = 1000, então faltam 200, todos em FIIs.
+    const c = buildComparison([pos("AAA3", "STOCK", 600), pos("CCC11", "FII", 200)], 800, T, B);
+    const r = contributionToTarget(c)!;
+    expect(r.amount).toBe(200);
+    expect(r.bindingCls).toBe("STOCK");
+    expect(r.floorBinds).toBe(false);
+  });
+
+  it("já no alvo: zero, sem classe que dite prazo", () => {
+    const c = buildComparison([pos("AAA3", "STOCK", 600), pos("CCC11", "FII", 400)], 1000, T, B);
+    expect(contributionToTarget(c)).toEqual({
+      amount: 0,
+      bindingCls: null,
+      floorBinds: false,
+      excluded: 0,
+    });
+  });
+
+  it("o legado fica de fora e é informado", () => {
+    const c = buildComparison(
+      [pos("AAA3", "STOCK", 600), pos("CCC11", "FII", 200), pos("ZZZ3", "STOCK", 5000)],
+      5800,
+      T,
+      B,
+    );
+    const r = contributionToTarget(c)!;
+    expect(r.amount).toBe(200); // o mesmo de sem o legado
+    expect(r.excluded).toBe(5000);
+  });
+
+  it("o piso da reserva entra como o mínimo que a renda fixa tem de receber", () => {
+    // RF 50% / ETF 50%; ETF 1000, RF 1000, piso pede mais 1000 na RF
+    // B = (1000 + 1000) / 0,5 = 4000 → aporte 2000
+    const T2 = { ETF: 0.5, RENDA_FIXA: 0.5, STOCK: 0, FII: 0, BDR: 0 };
+    const c = buildComparison(
+      [pos("EEE11", "ETF", 1000)],
+      1000,
+      T2,
+      { ETF: { EEE11: 1.0 } },
+      {
+        rendaFixaValue: 1000,
+      },
+    );
+    const r = contributionToTarget(c, 1000)!;
+    expect(r.amount).toBe(2000);
+    expect(r.bindingCls).toBe("RENDA_FIXA");
+    expect(r.floorBinds).toBe(true);
+  });
+
+  it("piso já coberto pelo peso não dita nada", () => {
+    const T2 = { ETF: 0.5, RENDA_FIXA: 0.5, STOCK: 0, FII: 0, BDR: 0 };
+    const c = buildComparison(
+      [pos("EEE11", "ETF", 1000)],
+      1000,
+      T2,
+      { ETF: { EEE11: 1.0 } },
+      {
+        rendaFixaValue: 3000,
+      },
+    );
+    const r = contributionToTarget(c, 0)!;
+    expect(r.amount).toBe(2000); // ETF precisa chegar a 3000
+    expect(r.bindingCls).toBe("RENDA_FIXA");
+    expect(r.floorBinds).toBe(false);
+  });
+
+  it("o ticker do grupo `also` conta no slot, não como legado", () => {
+    const B2 = { STOCK: { AAA3: { weight: 1.0, also: ["OLD3"] } }, FII: { CCC11: 1.0 } };
+    const c = buildComparison([pos("OLD3", "STOCK", 600), pos("CCC11", "FII", 200)], 800, T, B2);
+    const r = contributionToTarget(c)!;
+    expect(r.amount).toBe(200);
+    expect(r.excluded).toBe(0);
+  });
+
+  it("metas que não somam 100% não têm prazo", () => {
+    const c = buildComparison([pos("AAA3", "STOCK", 600)], 600, { STOCK: 0.6, FII: 0.2 }, B);
+    expect(contributionToTarget(c)).toBeNull();
+  });
+});
+
+describe("monthsAtPace", () => {
+  it("arredonda para cima e some sem ritmo", () => {
+    expect(monthsAtPace(5000, 2000)).toBe(3);
+    expect(monthsAtPace(4000, 2000)).toBe(2);
+    expect(monthsAtPace(0, 2000)).toBe(0);
+    expect(monthsAtPace(5000, null)).toBeNull();
+    expect(monthsAtPace(5000, 0)).toBeNull();
+  });
+});
+
+describe("monthsToTarget: o piso com teto por aporte pode fechar por último", () => {
+  const alvo = { amount: 6000, bindingCls: "RENDA_FIXA", floorBinds: true, excluded: 0 };
+
+  it("sem déficit no piso, o prazo é o do total", () => {
+    expect(monthsToTarget(alvo, 1000, 0, 0.15)).toEqual({ months: 6, floorSetsPace: false });
+  });
+
+  it("piso de 1500 a 15% de um aporte de 1000 leva 10 meses, mais que os 6 do total", () => {
+    expect(monthsToTarget(alvo, 1000, 1500, 0.15)).toEqual({ months: 10, floorSetsPace: true });
+  });
+
+  it("com teto alto o total volta a mandar", () => {
+    expect(monthsToTarget(alvo, 1000, 1500, 1)).toEqual({ months: 6, floorSetsPace: false });
+  });
+
+  it("piso que não recebe aporte nunca fecha", () => {
+    expect(monthsToTarget(alvo, 1000, 1500, 0)).toEqual({ months: null, floorSetsPace: true });
+  });
+
+  it("sem ritmo não há prazo", () => {
+    expect(monthsToTarget(alvo, null, 1500, 0.15)).toEqual({ months: null, floorSetsPace: false });
   });
 });
