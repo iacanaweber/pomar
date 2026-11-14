@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import type { PerformanceResponse } from "../types";
 import { PerformanceChart } from "./PerformanceChart";
@@ -87,6 +87,22 @@ describe("PerformanceChart", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Semana a semana" })).toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(3);
+  });
+
+  it("a semana lida não sobrevive a uma janela mais curta", () => {
+    const { container, rerender } = render(
+      <PerformanceChart data={serie(8)} window="all" onWindow={() => {}} />,
+    );
+    // Arrasta até a última semana: no jsdom a caixa do SVG mede zero, então um clientX
+    // grande cai no último índice.
+    fireEvent.pointerDown(container.querySelector(".chart-capture")!, {
+      clientX: 10_000,
+      pointerType: "touch",
+    });
+    expect(screen.getAllByText(/Semana de/)[0]).toHaveTextContent(/Semana de \d{2}\/\d{2}/);
+    // A janela curta chega já em cache: mesmo componente, série menor.
+    rerender(<PerformanceChart data={serie(5)} window="3m" onWindow={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Semana a semana" })).toBeInTheDocument();
   });
 
   it("com menos de quatro pontos, nenhuma linha: só a tabela e a frase", () => {

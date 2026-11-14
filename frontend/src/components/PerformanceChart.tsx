@@ -149,7 +149,11 @@ export function PerformanceChart({
   const passoY = yTicks.length > 1 ? yTicks[1] - yTicks[0] : 0.01;
   const yFormat = (v: number) => signedPct(v, passoY >= 0.01 ? 0 : 1);
 
-  const ativo = hover ?? points.length - 1;
+  // A semana lida é um ÍNDICE da série. Trocar para uma janela mais curta (com dado já em
+  // cache, sem desmontar nada) deixaria o índice além do fim: derivado aqui, e não num
+  // efeito, ele simplesmente deixa de valer.
+  const lido = hover != null && hover < points.length ? hover : null;
+  const ativo = lido ?? points.length - 1;
 
   return (
     <div className="perf-stack">
@@ -229,7 +233,7 @@ export function PerformanceChart({
                 )
               }
               marginRight={50}
-              active={hover}
+              active={lido}
               onActive={setHover}
               ariaLabel={`Retorno acumulado: sua carteira ${signedPct(data.twr)} em ${points.length} semanas`}
             >
@@ -280,13 +284,13 @@ export function PerformanceChart({
                         </text>
                       ),
                     )}
-                    {hover != null &&
+                    {lido != null &&
                       series.map((s) => {
-                        const v = s.values[hover];
+                        const v = s.values[lido];
                         return v == null ? null : (
                           <circle
                             key={s.code}
-                            cx={x(hover)}
+                            cx={x(lido)}
                             cy={y(v)}
                             r={s.hero ? 4.5 : 3.5}
                             fill={s.color}
@@ -413,7 +417,7 @@ export function PerformanceChart({
                 ` Inclui ${money(estimadoNoFim)} de rendimento estimado da RF na última semana.`}
             </p>
           </div>
-          {!poucosPontos && <WealthChart points={points} active={hover} onActive={setHover} />}
+          {!poucosPontos && <WealthChart points={points} active={lido} onActive={setHover} />}
         </section>
       )}
 
@@ -423,7 +427,7 @@ export function PerformanceChart({
           <WeeklyBars
             points={points}
             cdi={disponiveis.find((b) => b.code === "CDI")?.values ?? null}
-            active={hover}
+            active={lido}
             onActive={setHover}
           />
           <p className="muted perf-note">
