@@ -21,8 +21,8 @@ parado na corretora reduz o `net`, e o ritmo sai menor do que foi. É o lado cer
 `gross` soma o provento de volta. É o que se compara com o aporte habitual que o usuário
 digita no Plantar, que também não desconta provento.
 
-**O "mês" é o mês de APORTE, do dia 27 do mês anterior ao dia 26** (`CYCLE_START_DAY`), com
-o nome do mês em que termina: novembro vai de 27/10 a 26/11. O salário cai na virada do
+**O "mês" é o mês de APORTE, do dia 28 do mês anterior ao dia 27** (`CYCLE_START_DAY`), com
+o nome do mês em que termina: novembro vai de 28/10 a 27/11. O salário cai na virada do
 mês, e o aporte dele sai ora no dia 28, ora no dia 2. No mês do calendário isso dava um
 mês com dois aportes e outro com nenhum, e a média e a mediana liam ruído como hábito.
 
@@ -49,7 +49,7 @@ WINDOW_MONTHS = 12
 SLOW_FRACTION = 0.75
 # Dia em que começa o mês de aporte (1 = mês do calendário). Até 28, para existir em
 # todo mês.
-CYCLE_START_DAY = 27
+CYCLE_START_DAY = 28  # o 27 jogava o depósito de 27/05 para junho e deixava maio vazio
 
 
 def _mes(d: date) -> str:
@@ -66,7 +66,7 @@ def _mes_seguinte(ano: int, mes: int) -> tuple[int, int]:
 
 def cycle_of(d: date, inicio: int = CYCLE_START_DAY) -> str:
     """O mês de aporte de uma data, 'yyyy-mm', com o nome do mês em que ele TERMINA: com
-    início no dia 27, 27/10 e 26/11 são ambos de novembro."""
+    início no dia 28, 28/10 e 27/11 são ambos de novembro."""
     if inicio > 1 and d.day >= inicio:
         return "%04d-%02d" % _mes_seguinte(d.year, d.month)
     return _mes(d)

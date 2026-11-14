@@ -22,36 +22,38 @@ def test_mes_corrente_nao_entra():
     assert s[0]["net"] == 2_000.0
 
 
-def test_mes_de_aporte_vai_do_dia_27_ao_26():
-    """O salário cai na virada: o aporte do dia 28/10 e o do dia 2/11 são do MESMO mês de
-    aporte (novembro), e não um em cada mês do calendário."""
-    assert pace.cycle_of(date(2026, 10, 26)) == "2026-10"
-    assert pace.cycle_of(date(2026, 10, 27)) == "2026-11"
+def test_mes_de_aporte_vai_do_dia_28_ao_27():
+    """O salário cai na virada: o aporte do dia 29/10 e o do dia 2/11 são do MESMO mês de
+    aporte (novembro), e não um em cada mês do calendário. O 27 ainda é do mês que fecha
+    (o depósito de 27/05 é de maio)."""
+    assert pace.cycle_of(date(2026, 5, 27)) == "2026-05"
+    assert pace.cycle_of(date(2026, 10, 28)) == "2026-11"
     assert pace.cycle_of(date(2026, 11, 2)) == "2026-11"
     assert pace.cycle_of(date(2026, 12, 28)) == "2027-01"
-    assert pace.cycle_bounds("2026-11") == (date(2026, 10, 27), date(2026, 11, 26))
-    assert pace.cycle_bounds("2027-01") == (date(2026, 12, 27), date(2027, 1, 26))
+    assert pace.cycle_bounds("2026-11") == (date(2026, 10, 28), date(2026, 11, 27))
+    assert pace.cycle_bounds("2026-03") == (date(2026, 2, 28), date(2026, 3, 27))
+    assert pace.cycle_bounds("2027-01") == (date(2026, 12, 28), date(2027, 1, 27))
     assert pace.cycle_bounds("2026-02", 1) == (date(2026, 2, 1), date(2026, 2, 28))
 
 
 def test_aporte_do_fim_do_mes_conta_no_mes_seguinte():
     s = pace.monthly_contributions([
-        _f("2026-09-28", 3_000.0),   # outubro (27/09–26/10)
+        _f("2026-09-28", 3_000.0),   # outubro (28/09–27/10)
         _f("2026-10-02", 1_000.0),   # outubro também
-        _f("2026-10-26", 500.0),     # último dia de outubro
-        _f("2026-10-27", 9_999.0),   # novembro: em andamento em 13/11, fica fora
+        _f("2026-10-27", 500.0),     # último dia de outubro
+        _f("2026-10-28", 9_999.0),   # novembro: em andamento em 13/11, fica fora
     ], HOJE)
     assert [m["month"] for m in s] == ["2026-10"]
     assert s[0]["net"] == 4_500.0
-    assert (s[0]["start"], s[0]["end"]) == ("2026-09-27", "2026-10-26")
+    assert (s[0]["start"], s[0]["end"]) == ("2026-09-28", "2026-10-27")
 
 
-def test_o_mes_fecha_no_dia_26():
-    """Em 27/11 novembro (27/10–26/11) está completo e entra na conta."""
-    fluxos = [_f("2026-10-05", 1_000.0), _f("2026-10-28", 2_000.0)]
-    assert [m["month"] for m in pace.monthly_contributions(fluxos, date(2026, 11, 26))] == [
+def test_o_mes_fecha_no_dia_27():
+    """Em 28/11 novembro (28/10–27/11) está completo e entra na conta."""
+    fluxos = [_f("2026-10-05", 1_000.0), _f("2026-10-29", 2_000.0)]
+    assert [m["month"] for m in pace.monthly_contributions(fluxos, date(2026, 11, 27))] == [
         "2026-10"]
-    s = pace.monthly_contributions(fluxos, date(2026, 11, 27))
+    s = pace.monthly_contributions(fluxos, date(2026, 11, 28))
     assert [m["month"] for m in s] == ["2026-10", "2026-11"]
     assert s[-1]["net"] == 2_000.0
 
@@ -63,7 +65,7 @@ def test_sinais_do_twr_e_provento_como_saida():
         _f("2026-10-15", 500.0, "deposit"),
         _f("2026-10-20", -40.0, "DIVIDEND"),
     ], HOJE)
-    assert s[-1] == {"month": "2026-10", "start": "2026-09-27", "end": "2026-10-26",
+    assert s[-1] == {"month": "2026-10", "start": "2026-09-28", "end": "2026-10-27",
                      "net": 2_160.0, "dividends": 40.0, "gross": 2_200.0}
 
 

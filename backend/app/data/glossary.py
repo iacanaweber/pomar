@@ -144,8 +144,8 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "label": "Ritmo de aporte",
         "definition": "Quanto dinheiro novo entrou por mês, em média, nos últimos 12 meses "
         "completos (ou nos que existem, enquanto a carteira tem menos de um ano): compras e "
-        "depósitos, menos vendas, resgates e proventos. Cada mês vai do dia 27 do mês "
-        "anterior ao dia 26 (novembro = 27/10 a 26/11), para o aporte do salário da virada "
+        "depósitos, menos vendas, resgates e proventos. Cada mês vai do dia 28 do mês "
+        "anterior ao dia 27 (novembro = 28/10 a 27/11), para o aporte do salário da virada "
         "cair num mês só.",
         "source": "transações do Ghostfolio e lançamentos da renda fixa, somados por mês; o "
         "mês corrente fica de fora até fechar",

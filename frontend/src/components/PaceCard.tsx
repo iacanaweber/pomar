@@ -41,7 +41,7 @@ export function PaceCard({
   const de = usados[0] ? monthBR(usados[0].month) : null;
   const ate = usados.length ? monthBR(usados[usados.length - 1].month) : null;
   // O mês de aporte vai do dia `cycle_start_day` do mês anterior ao dia anterior a ele
-  // neste, com o nome do mês em que termina (novembro = 27/10 a 26/11).
+  // neste, com o nome do mês em que termina (novembro = 28/10 a 27/11).
   const inicioDoMes = ritmo.cycle_start_day ?? 1;
   const andamento = ritmo.in_progress ?? null;
 
