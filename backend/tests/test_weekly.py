@@ -252,6 +252,21 @@ def test_nivel_velho_demais_vira_lacuna():
         pytest.approx(0.0), None, pytest.approx(-0.10)]
 
 
+def test_janela_que_comeca_numa_semana_sem_nivel_nao_perde_o_indice():
+    """A base ancora no último nível conhecido: o índice parte de zero com a carteira e
+    não some da janela; só as semanas SEGUINTES sem nível viram lacuna."""
+    serie = [{"obs_date": "2026-10-16", "level": 100.0},
+             {"obs_date": "2026-10-30", "level": 90.0}]
+    vals = bm.cumulative_series(serie, [D("2026-10-25"), D("2026-11-01")], 6)
+    assert vals == [pytest.approx(0.0), pytest.approx(-0.10)]
+    series = {"IBOV": serie,
+              "CDI": [{"obs_date": "2026-10-23", "level": 100.0},
+                      {"obs_date": "2026-10-30", "level": 102.0}]}
+    comp = bm.composite_series({"IBOV": 0.5, "CDI": 0.5}, series,
+                               [D("2026-10-25"), D("2026-11-01")])
+    assert comp == [pytest.approx(0.0), pytest.approx(-0.04)]  # os dois pesos, não só o CDI
+
+
 def test_idade_maxima_por_indice():
     assert bm.max_age_days("IBOV") == 6
     assert bm.max_age_days("CDI") == 6

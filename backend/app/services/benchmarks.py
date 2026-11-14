@@ -209,10 +209,13 @@ def cumulative_series(
     """
     if not dates:
         return []
-    base = level_at(series, dates[0], max_age)
+    # A BASE não tem limite de idade: se a janela começa numa semana sem nível, ancorar no
+    # último conhecido mantém o índice partindo de zero junto com a carteira. Com o limite,
+    # a base sumia e o índice inteiro saía da janela (e o composto trocava de receita).
+    base = level_at(series, dates[0])
     out: List[Optional[float]] = []
-    for d in dates:
-        nivel = level_at(series, d, max_age)
+    for k, d in enumerate(dates):
+        nivel = level_at(series, d) if k == 0 else level_at(series, d, max_age)
         out.append(
             round(nivel / base - 1.0, 8) if (base and base > 0 and nivel is not None) else None
         )
