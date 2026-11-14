@@ -195,30 +195,43 @@ function ParaOAlvo({
   }
   const pace = ritmo?.pace ?? null;
   const prazo = monthsToTarget(alvo, pace, floorDeficit, floorShare);
+  // O ritmo recente (mediana dos três últimos) ao lado da média: o prazo num ritmo que um
+  // mês forte não infla. Só aparece quando muda a resposta.
+  const recente = ritmo?.recent_median ?? null;
+  const prazoRecente =
+    recente != null && recente !== pace
+      ? monthsToTarget(alvo, recente, floorDeficit, floorShare).months
+      : null;
   const nomeDaClasse = alvo.bindingCls ? (CLASS_LABEL[alvo.bindingCls] ?? alvo.bindingCls) : "";
   const teto = pct(Math.min(1, floorShare), 0);
+  const emMeses = (m: number) => (m === 1 ? "1 mês" : `${m} meses`);
 
   const quemDitaOValor = alvo.floorBinds
     ? `Quem dita o valor é o piso da reserva: a renda fixa ainda precisa de ${money(
         floorDeficit,
-      )}, e as outras classes crescem junto para manter os pesos.`
+      )} para fechar o piso (o valor dele se ajusta na Reserva), e as outras classes crescem junto para manter os pesos.`
     : `Quem dita o valor é ${nomeDaClasse}, a classe mais acima do peso: ela só volta ao alvo quando o resto crescer.`;
-  const quemDitaOPrazo = !prazo.floorSetsPace
-    ? ""
-    : prazo.months == null
+  // O teto por aporte SEMPRE aparece quando há piso a fechar: mexer nele nos Ajustes tem de
+  // mudar alguma coisa à vista, inclusive quando ele deixa de ditar o prazo.
+  const quemDitaOPrazo = prazo.floorSetsPace
+    ? prazo.months == null
       ? " O piso não recebe aporte (máximo do aporte para o piso em 0%), e sem isso o alvo não fecha."
-      : ` O prazo é o do piso: ele recebe no máximo ${teto} de cada aporte e fecha por último.`;
+      : ` O prazo é o do piso: com no máximo ${teto} de cada aporte indo para ele, fecha por último.`
+    : floorDeficit > 0 && prazo.months != null
+      ? ` Com até ${teto} de cada aporte indo para o piso, ele fecha antes do resto.`
+      : "";
 
   return (
     <div className="cmp-para-o-alvo">
       <p className="flush">
         Para chegar ao alvo sem vender: pelo menos <strong>{money(alvo.amount)}</strong> de aporte
-        {prazo.months != null && pace != null && ritmo ? (
+        {prazo.months != null && pace != null ? (
           <>
-            , <strong>≈ {prazo.months === 1 ? "1 mês" : `${prazo.months} meses`}</strong> no seu
-            ritmo ({money(pace)}/mês, média{" "}
-            {ritmo.pace_months === 1 ? "do último mês" : `dos últimos ${ritmo.pace_months} meses`}
-            ), a preço constante.
+            , <strong>≈ {emMeses(prazo.months)}</strong> no seu ritmo de {money(pace)}/mês
+            {prazoRecente != null && prazoRecente !== prazo.months && (
+              <> (≈ {emMeses(prazoRecente)} no ritmo recente)</>
+            )}
+            , a preço constante.
           </>
         ) : (
           <>, a preço constante.</>
@@ -232,15 +245,7 @@ function ParaOAlvo({
       </p>
       {ritmo && pace == null && (
         <p className="muted fine-print flush">
-          {ritmo.warnings?.[0] ??
-            "Sem aporte líquido nos últimos meses: não dá para estimar o prazo."}
-        </p>
-      )}
-      {ritmo?.slow && ritmo.reference != null && (
-        <p className="muted fine-print flush">
-          Ritmo abaixo do habitual: os dois últimos meses ficaram abaixo de 75% de{" "}
-          {money(ritmo.reference)}
-          {ritmo.reference_source === "aporte_default" ? ", o aporte do Plantar" : ""}.
+          Sem ritmo de aporte medido: não dá para estimar o prazo.
         </p>
       )}
     </div>

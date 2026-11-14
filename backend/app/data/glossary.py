@@ -140,6 +140,18 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "erro que só aparece tarde. É uma linha reta: a bolsa não sobe assim, e a ordem dos "
         "anos ruins pesa perto da retirada. Antes de IR.",
     },
+    "ritmo_aporte": {
+        "label": "Ritmo de aporte",
+        "definition": "Quanto dinheiro novo entrou por mês, em média, nos últimos 12 meses "
+        "completos (ou nos que existem, enquanto a carteira tem menos de um ano): compras e "
+        "depósitos, menos vendas, resgates e proventos.",
+        "source": "transações do Ghostfolio e lançamentos da renda fixa, somados por mês; o "
+        "mês corrente fica de fora até fechar",
+        "interpretation": "É o aporte que a Projeção e o prazo até o alvo usam. A média de um "
+        "ano já contém o 13º, as férias e o mês fraco. O ritmo recente (mediana dos três "
+        "últimos meses) mostra se o hábito atual está abaixo da média, sem que um mês forte "
+        "o infle.",
+    },
     "renda_sustentavel": {
         "label": "Renda que o patrimônio sustenta",
         "definition": "3,5% ao ano do patrimônio projetado, dividido por 12, sem contar o piso "

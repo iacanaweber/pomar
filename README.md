@@ -160,7 +160,13 @@ O prazo usa o **ritmo de aporte** real: a média do dinheiro líquido que entrou
 contando compras e vendas do Ghostfolio e aportes e resgates da renda fixa, com os
 proventos descontados. Um ano inteiro já contém o 13º, as férias e o mês fraco, e a média
 dele é o que entrou no ano ÷ 12. Ao lado vem o **ritmo recente**, a mediana dos três
-últimos meses: o contraponto conservador, que um 13º aportado de uma vez não infla. Quando o piso tem teto por aporte, o prazo é o maior entre
+últimos meses: o contraponto conservador, que um 13º aportado de uma vez não infla.
+O ritmo tem card próprio, logo abaixo do Hoje vs Alvo (na Carteira e no Plantar): o valor,
+de quais meses ele sai, as barras mês a mês com a média por cima, e o ritmo recente.
+
+O "máximo do aporte para o piso" dos Ajustes avançados do Plantar vale para o plano que se
+calcula, e o diagnóstico ao lado responde a ele na hora. A Carteira usa o padrão salvo; o
+Plantar avisa enquanto o ajuste não estiver salvo. Quando o piso tem teto por aporte, o prazo é o maior entre
 o do total e o do piso no ritmo dele. Tudo a preço constante, sem projeção de
 rentabilidade. "Ritmo abaixo do habitual" só aparece com dois meses lentos seguidos.
 

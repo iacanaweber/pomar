@@ -48,6 +48,7 @@ export function ProjectionView({
   floor: number;
 }) {
   const padrao = defaultContribution(pace);
+  const recente = pace?.recent_median ?? null;
   // null = seguir o padrão; o padrão chega depois da busca e não pode ficar congelado.
   const [texto, setTexto] = useState<string | null>(null);
   const [r, setR] = useState<number>(DEFAULT_RATE);
@@ -119,21 +120,36 @@ export function ProjectionView({
         </label>
         <p className="muted fine-print flush">
           {padrao.source === "ritmo" &&
-            `Seu ritmo: ${money(padrao.amount)}/mês, média do dinheiro líquido ${
-              (pace?.pace_months ?? 0) === 1
-                ? "do último mês"
-                : `dos últimos ${pace?.pace_months ?? 12} meses`
-            }.`}
+            `Seu ritmo: média de ${money(padrao.amount)}/mês (${
+              (pace?.pace_months ?? 0) === 1 ? "1 mês" : `${pace?.pace_months ?? 12} meses`
+            }).`}
           {padrao.source === "habitual" &&
             `Sem ritmo medido nos últimos meses; partindo do aporte habitual, ${money(
               padrao.amount,
             )}/mês.`}
           {padrao.source === "nenhum" && "Sem ritmo de aporte medido. Informe um valor."}
+          {/* A mediana dos três últimos meses a um toque: o mesmo "e se" do campo, com o
+              número conservador já medido, sem precisar digitá-lo. */}
+          {padrao.source === "ritmo" &&
+            recente != null &&
+            recente !== padrao.amount &&
+            texto !== campo(recente) && (
+              <>
+                {" "}
+                <button
+                  className="link-button"
+                  type="button"
+                  onClick={() => setTexto(campo(recente))}
+                >
+                  Usar o ritmo recente, {money(recente)}
+                </button>
+              </>
+            )}
           {texto != null && padrao.amount > 0 && (
             <>
               {" "}
               <button className="link-button" type="button" onClick={() => setTexto(null)}>
-                Voltar ao seu ritmo
+                {padrao.source === "ritmo" ? "Voltar à média" : "Voltar ao aporte habitual"}
               </button>
             </>
           )}

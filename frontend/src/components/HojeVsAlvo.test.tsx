@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 
 import { buildComparison } from "../lib/comparison";
 import { HojeVsAlvo } from "./HojeVsAlvo";
+import type { ContributionPace } from "../types";
 
 /** Carteira com legado: 400 em ações fora de qualquer cesta, 600 em ETF no alvo. */
 const comLegado = () =>
@@ -73,5 +74,54 @@ describe("HojeVsAlvo", () => {
     expect(screen.queryByText(/Vender tudo cobriria/)).toBeNull();
     rerender(<HojeVsAlvo comparison={comLegado()} coberturaLegado={0.5} gapLegado={800} />);
     expect(screen.getByText(/Vender tudo cobriria/)).toBeInTheDocument();
+  });
+});
+
+describe("Para chegar ao alvo: o piso e o teto por aporte", () => {
+  // RF 50% / ETF 50%; o piso pede mais 1000 na RF: aporte de 2000, ditado pelo piso.
+  const comPiso = () =>
+    buildComparison(
+      [{ ticker: "EEE11", asset_class: "ETF", value: 1000 }],
+      1000,
+      { ETF: 0.5, RENDA_FIXA: 0.5, STOCK: 0, FII: 0, BDR: 0 },
+      { ETF: { EEE11: 1.0 } },
+      { rendaFixaValue: 1000 },
+    );
+  const ritmo = { pace: 500, pace_months: 7, recent_median: 250 } as ContributionPace;
+  const frase = () => screen.getByText(/Quem dita o valor/);
+
+  it("o teto mostrado é o que chegou, e muda a frase quando muda", () => {
+    const { rerender } = render(
+      <HojeVsAlvo
+        comparison={comPiso()}
+        paraOAlvo={{ ritmo, floorDeficit: 1000, floorShare: 0.15 }}
+      />,
+    );
+    expect(frase()).toHaveTextContent("com no máximo 15% de cada aporte indo para ele");
+    expect(frase()).toHaveTextContent("o valor dele se ajusta na Reserva");
+    // 15% de 500 = 75/mês: 1000 de piso em 14 meses, contra 4 do total
+    expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent("≈ 14 meses");
+
+    rerender(
+      <HojeVsAlvo
+        comparison={comPiso()}
+        paraOAlvo={{ ritmo, floorDeficit: 1000, floorShare: 0.5 }}
+      />,
+    );
+    // a 50% o piso fecha em 4 meses, junto com o total: ele deixa de ditar o prazo, e a
+    // frase diz isso em vez de sumir
+    expect(frase()).toHaveTextContent("Com até 50% de cada aporte indo para o piso");
+    expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent("≈ 4 meses");
+  });
+
+  it("o prazo no ritmo recente aparece ao lado quando dá outra resposta", () => {
+    render(
+      <HojeVsAlvo
+        comparison={comPiso()}
+        paraOAlvo={{ ritmo, floorDeficit: 1000, floorShare: 0.5 }}
+      />,
+    );
+    // ritmo recente 250: piso a 50% = 125/mês, 8 meses; total 2000/250 = 8 meses
+    expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent("≈ 8 meses no ritmo recente");
   });
 });

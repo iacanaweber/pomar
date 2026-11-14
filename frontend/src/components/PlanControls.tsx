@@ -18,12 +18,21 @@ interface Props {
   preferencesPending: boolean;
   loading: boolean;
   onSubmit: (req: PlanRequest) => void;
+  /** O "máximo do aporte para o piso" do slider, AO VIVO: o diagnóstico ao lado (Hoje vs
+   *  Alvo) usa este valor, e não o salvo, para responder ao ajuste na hora. */
+  onFloorShareChange?: (share: number) => void;
 }
 
 /** Aporte assumido quando o campo fica vazio — só para VER as recomendações. */
 const APORTE_PADRAO = 2000;
 
-export function PlanControls({ preferences, preferencesPending, loading, onSubmit }: Props) {
+export function PlanControls({
+  preferences,
+  preferencesPending,
+  loading,
+  onSubmit,
+  onFloorShareChange,
+}: Props) {
   const [aporte, setAporte] = useState("");
   const [touched, setTouched] = useState(false);
   const [advanced, setAdvanced] = useState(false);
@@ -49,8 +58,9 @@ export function PlanControls({ preferences, preferencesPending, loading, onSubmi
     hydrated.current = true;
     setMinTicket(String(preferences.min_ticket));
     setFloorSharePct(shareToPct(preferences.reserve_floor_share));
+    onFloorShareChange?.(preferences.reserve_floor_share);
     if (preferences.aporte_default) setAporte(String(preferences.aporte_default));
-  }, [preferences]);
+  }, [preferences, onFloorShareChange]);
 
   const blank = aporte.trim() === "";
   const baskets = preferences?.class_targets ?? {};
@@ -211,11 +221,23 @@ export function PlanControls({ preferences, preferencesPending, loading, onSubmi
                   aria-label="Máximo do aporte para o piso da reserva"
                   /* o leitor de tela anunciaria "50"; o valuetext fecha a unidade */
                   aria-valuetext={`${floorSharePct}%`}
-                  onChange={(e) => setFloorSharePct(Number(e.target.value))}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setFloorSharePct(v);
+                    onFloorShareChange?.(pctToShare(v));
+                  }}
                 />
               </div>
             </label>
           </div>
+          {/* O slider vale para ESTE plano. A Carteira lê o padrão salvo, e sem este aviso o
+              diagnóstico de lá ficava no valor antigo sem explicação. */}
+          {preferences && floorSharePct !== shareToPct(preferences.reserve_floor_share) && (
+            <span className="muted">
+              Vale só para este plano. A Carteira usa o padrão salvo (
+              {shareToPct(preferences.reserve_floor_share)}%): Salvar padrão para valer lá também.
+            </span>
+          )}
           <button
             type="button"
             className="link-button"

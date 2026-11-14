@@ -2964,6 +2964,37 @@ select {
   flex-shrink: 0;
 }
 
+/* ===== Ritmo de aporte ===== */
+/* Logo abaixo do Hoje vs Alvo, na mesma coluna do diagnóstico. */
+.pace-card {
+  margin-bottom: var(--sp-16);
+}
+.plan-diag .pace-card,
+.pf-target-diag .pace-card {
+  margin-top: var(--sp-16);
+  margin-bottom: 0;
+}
+.pace-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pace-valor {
+  font-size: var(--fs-20);
+  font-variant-numeric: tabular-nums;
+}
+.pace-recente {
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
+/* A média sobre as barras: referência, não série. */
+.pace-media {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+  opacity: 0.7;
+}
+
 /* ===== Projeção ===== */
 .proj-inputs {
   display: flex;

@@ -1,0 +1,189 @@
+import { useState } from "react";
+import type { ContributionPace } from "../types";
+import { niceTicks } from "../lib/chart";
+import { money, moneyCompact, monthBR, signedMoney } from "../lib/format";
+import { Plot } from "./chart/Plot";
+import { Tooltip } from "./Tooltip";
+
+/** "2026-04" + k meses -> "2027-04". */
+function somaMeses(yyyyMm: string, k: number): string {
+  const [a, m] = yyyyMm.split("-").map(Number);
+  const t = a * 12 + (m - 1) + k;
+  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Ritmo de aporte: quanto dinheiro novo entra por mês, com os meses à vista.
+ *
+ *  O número grande é a MÉDIA dos últimos 12 meses completos (ou dos que existem): é o que
+ *  entrou no ano ÷ 12, e é ele que a Projeção e o prazo até o alvo usam. A mediana dos três
+ *  últimos vem embaixo como ritmo recente, o contraponto que um 13º não infla. As barras
+ *  mostram de onde a média sai: um mês negativo (venda líquida) puxa a média, e isso tem
+ *  de estar à vista, não escondido num número só. */
+export function PaceCard({ ritmo }: { ritmo: ContributionPace | undefined }) {
+  const [hover, setHover] = useState<number | null>(null);
+  if (!ritmo) return null;
+
+  const meses = ritmo.months ?? [];
+  const n = ritmo.pace_months ?? 0;
+  const usados = meses.slice(-n);
+  const primeiro = meses[0]?.month;
+  const de = usados[0] ? monthBR(usados[0].month) : null;
+  const ate = usados.length ? monthBR(usados[usados.length - 1].month) : null;
+  const hoje = new Date();
+  const mesCorrente = monthBR(
+    `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`,
+  );
+
+  const origem =
+    n === 0
+      ? null
+      : n === 1
+        ? `média de 1 mês completo (${ate})`
+        : n >= 12
+          ? `média dos últimos 12 meses, ${de} a ${ate}`
+          : `média dos ${n} meses completos, ${de} a ${ate}`;
+  // Doze meses completos existem no mês seguinte ao 12º: aí a média passa a andar.
+  const viraAnual = n > 0 && n < 12 && primeiro ? monthBR(somaMeses(primeiro, 12)) : null;
+
+  const lido = hover != null && hover < meses.length ? hover : null;
+  const ativo = lido ?? meses.length - 1;
+  const valores = meses.map((m) => m.net);
+  const yTicks = niceTicks(Math.min(0, ...valores), Math.max(0, ...valores, ritmo.pace ?? 0, 1), 3);
+
+  return (
+    <section className="card perf pace-card">
+      <h3>
+        <Tooltip metricKey="ritmo_aporte">
+          <span>Ritmo de aporte</span>
+        </Tooltip>
+      </h3>
+
+      {ritmo.pace != null ? (
+        <div className="pace-head">
+          <p className="flush">
+            <strong className="pace-valor">{money(ritmo.pace)}</strong>
+            <span className="muted">/mês</span>
+          </p>
+          <p className="muted fine-print flush">
+            {origem}
+            {viraAnual && ` · vira média móvel de 12 meses em ${viraAnual}`}
+          </p>
+        </div>
+      ) : (
+        <p className="muted flush">
+          {ritmo.warnings?.[0] ??
+            (meses.length
+              ? "Sem dinheiro líquido entrando nos meses completos: não há ritmo para medir."
+              : "Ainda não há mês completo de aportes para medir o ritmo.")}
+        </p>
+      )}
+
+      {ritmo.recent_median != null && ritmo.pace != null && (
+        <p className="flush pace-recente">
+          Ritmo recente: <strong>{money(ritmo.recent_median)}/mês</strong>
+          <span className="muted">
+            {" "}
+            · mediana dos últimos {ritmo.recent_median_months} meses, menos sensível a um mês fora
+            da curva.
+          </span>
+        </p>
+      )}
+
+      {meses.length > 1 && (
+        <>
+          <Plot
+            n={meses.length}
+            size="sm"
+            yTicks={yTicks}
+            yFormat={moneyCompact}
+            xTicks={(w) => {
+              const passo = Math.max(1, Math.ceil(meses.length / Math.max(2, Math.floor(w / 44))));
+              return meses
+                .map((m, i) => ({ i, label: monthBR(m.month).replace(/\/\d{2}(\d{2})$/, "/$1") }))
+                .filter((_, i) => (meses.length - 1 - i) % passo === 0);
+            }}
+            active={lido}
+            onActive={(i) => setHover(i)}
+            ariaLabel={`Dinheiro líquido por mês: ${meses
+              .map((m) => `${monthBR(m.month)} ${money(m.net)}`)
+              .join(", ")}`}
+          >
+            {({ x, y, left, right }) => {
+              const passoX = meses.length > 1 ? (right - left) / (meses.length - 1) : right - left;
+              const larg = Math.max(6, Math.min(26, passoX * 0.6));
+              return (
+                <>
+                  {meses.map((m, i) => {
+                    const y0 = y(0);
+                    const y1 = y(m.net);
+                    return (
+                      <rect
+                        key={m.month}
+                        x={x(i) - larg / 2}
+                        width={larg}
+                        y={Math.min(y0, y1)}
+                        height={Math.max(1, Math.abs(y1 - y0))}
+                        rx={2}
+                        className={`bar ${m.net >= 0 ? "bar-up" : "bar-down"} ${
+                          lido != null && lido !== i ? "bar-dim" : ""
+                        }`}
+                      />
+                    );
+                  })}
+                  {ritmo.pace != null && (
+                    <>
+                      <line
+                        x1={left}
+                        x2={right}
+                        y1={y(ritmo.pace)}
+                        y2={y(ritmo.pace)}
+                        className="pace-media"
+                      />
+                      <text
+                        x={right}
+                        y={y(ritmo.pace) - 5}
+                        textAnchor="end"
+                        className="chart-tick chart-tick-y"
+                      >
+                        média
+                      </text>
+                    </>
+                  )}
+                </>
+              );
+            }}
+          </Plot>
+          <p className="perf-readout">
+            <span>
+              <strong>{monthBR(meses[ativo].month)}</strong>:
+            </span>
+            <span className="perf-readout-item">
+              <strong className={meses[ativo].net >= 0 ? "perf-up" : "perf-down"}>
+                {signedMoney(meses[ativo].net)}
+              </strong>{" "}
+              líquido
+            </span>
+            {meses[ativo].dividends > 0 && (
+              <span className="perf-readout-item muted">
+                {money(meses[ativo].dividends)} de proventos já descontados
+              </span>
+            )}
+          </p>
+        </>
+      )}
+
+      <p className="muted fine-print flush">
+        Dinheiro líquido: compras e depósitos, menos vendas, resgates e proventos. {mesCorrente}{" "}
+        ainda está em andamento e entra na conta quando fechar.
+      </p>
+
+      {ritmo.slow && ritmo.reference != null && (
+        <p className="muted fine-print flush">
+          Ritmo abaixo do habitual: os dois últimos meses ficaram abaixo de 75% de{" "}
+          {money(ritmo.reference)}
+          {ritmo.reference_source === "aporte_default" ? ", o aporte do Plantar" : ""}.
+        </p>
+      )}
+    </section>
+  );
+}

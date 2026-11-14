@@ -16,6 +16,7 @@ import { money, pct, signedPp } from "../lib/format";
 import { categoricalHue } from "../lib/viz";
 import { PortfolioVsTarget } from "../components/PortfolioVsTarget";
 import { HojeVsAlvo } from "../components/HojeVsAlvo";
+import { PaceCard } from "../components/PaceCard";
 import { HealthBanner } from "../components/HealthBanner";
 import { PerformanceChart } from "../components/PerformanceChart";
 import { ProjectionView } from "../components/ProjectionView";
@@ -252,6 +253,7 @@ export function PortfolioPage() {
                   floorShare: preferences.data?.reserve_floor_share ?? 1,
                 }}
               />
+              <PaceCard ritmo={pace.data} />
             </div>
             <PortfolioVsTarget comparison={comparison} />
           </div>

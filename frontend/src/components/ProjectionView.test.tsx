@@ -51,7 +51,7 @@ describe("ProjectionView", () => {
     expect(within(linha("10 anos")).getAllByRole("cell")[0]).toHaveTextContent(
       txt(10_000 + 2_000 * 120),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Voltar ao seu ritmo" }));
+    await userEvent.click(screen.getByRole("button", { name: "Voltar à média" }));
     expect(within(linha("10 anos")).getAllByRole("cell")[0]).toHaveTextContent(
       txt(10_000 + 1_000 * 120),
     );
@@ -90,6 +90,25 @@ describe("ProjectionView", () => {
     );
     linha("3 meses");
     linha("1 ano");
+  });
+
+  it("o ritmo recente fica a um toque e preenche o campo", async () => {
+    render(
+      <ProjectionView
+        total={46_000}
+        pace={pace({ pace: 6_120.81, pace_months: 7, recent_median: 4_196.93 })}
+        floor={0}
+      />,
+    );
+    expect(screen.getByText(/Seu ritmo: média de/)).toHaveTextContent("(7 meses)");
+    await userEvent.click(screen.getByRole("button", { name: /Usar o ritmo recente/ }));
+    expect(screen.getByRole("textbox")).toHaveValue("4.196,93");
+    expect(within(linha("10 anos")).getAllByRole("cell")[0]).toHaveTextContent(
+      txt(46_000 + 4_196.93 * 120),
+    );
+    expect(screen.queryByRole("button", { name: /Usar o ritmo recente/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Voltar à média" }));
+    expect(screen.getByRole("textbox")).toHaveValue("6.120,81");
   });
 
   it("sem ritmo, parte do aporte habitual e diz isso", () => {

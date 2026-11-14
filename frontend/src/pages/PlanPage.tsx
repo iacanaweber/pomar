@@ -12,6 +12,7 @@ import {
 import { PlanControls } from "../components/PlanControls";
 import { RankedList } from "../components/RankedList";
 import { HojeVsAlvo } from "../components/HojeVsAlvo";
+import { PaceCard } from "../components/PaceCard";
 import { buildComparison } from "../lib/comparison";
 import { HealthBanner } from "../components/HealthBanner";
 import { FixedIncomeSuggestionCard } from "../components/FixedIncomeSuggestionCard";
@@ -28,6 +29,9 @@ export function PlanPage() {
   const fixedIncome = useFixedIncome();
   const pace = useContributionPace();
   const [lastReq, setLastReq] = useState<PlanRequest | null>(null);
+  // O teto do piso que está no slider agora: o diagnóstico responde ao ajuste na hora,
+  // mesmo antes de salvar como padrão.
+  const [ajustePiso, setAjustePiso] = useState<number | null>(null);
 
   // Plano recém-gerado tem prioridade; senão, o último plano PERSISTIDO — gerar plano,
   // ir à corretora e voltar não perde mais nada (nem repete o POST de 60s).
@@ -80,10 +84,11 @@ export function PlanPage() {
               paraOAlvo={{
                 ritmo: pace.data,
                 floorDeficit: fixedIncome.data?.floor?.deficit ?? 0,
-                floorShare: preferences.data?.reserve_floor_share ?? 1,
+                floorShare: ajustePiso ?? preferences.data?.reserve_floor_share ?? 1,
               }}
             />
           )}
+          <PaceCard ritmo={pace.data} />
         </aside>
 
         <div className="plan-main">
@@ -92,6 +97,7 @@ export function PlanPage() {
             preferencesPending={preferences.isPending}
             loading={plan.isPending}
             onSubmit={submit}
+            onFloorShareChange={setAjustePiso}
           />
 
           {/* O plano leva até 60 segundos. Sem região viva, quem usa leitor de tela aperta o
