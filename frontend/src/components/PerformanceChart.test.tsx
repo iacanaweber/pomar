@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import type { PerformanceResponse } from "../types";
 import { PerformanceChart } from "./PerformanceChart";
 import { enteredSeries } from "./performance/WealthChart";
+import { weeklyFromCumulative } from "./performance/WeeklyBars";
 
 type Point = NonNullable<PerformanceResponse["points"]>[number];
 
@@ -85,7 +86,8 @@ describe("PerformanceChart", () => {
     expect(
       screen.getByRole("heading", { name: "Patrimônio e dinheiro que entrou" }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("heading", { name: "Semana a semana" })).toBeInTheDocument();
+    expect(screen.getAllByRole("img")).toHaveLength(3);
   });
 
   it("com menos de quatro pontos, nenhuma linha: só a tabela e a frase", () => {
@@ -93,5 +95,16 @@ describe("PerformanceChart", () => {
     expect(screen.queryAllByRole("img")).toHaveLength(0);
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByText(/No período o patrimônio variou/)).toBeInTheDocument();
+  });
+});
+
+describe("weeklyFromCumulative", () => {
+  it("tira a semana do acumulado e não inventa valor na lacuna", () => {
+    const w = weeklyFromCumulative([0, 0.01, null, 0.0302]);
+    expect(w[0]).toBeNull();
+    expect(w[1]).toBeCloseTo(0.01, 10);
+    expect(w[2]).toBeNull();
+    expect(w[3]).toBeNull();
+    expect(weeklyFromCumulative([0, 0.01, 0.0201])[2]).toBeCloseTo(0.01, 10);
   });
 });

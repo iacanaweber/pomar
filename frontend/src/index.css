@@ -2916,6 +2916,30 @@ select {
   flex-shrink: 0;
 }
 
+/* Semana a semana. Barra fora da semana lida recua, para a lida saltar. */
+.bar-up {
+  fill: var(--perf-hero);
+}
+.bar-down {
+  fill: var(--danger);
+}
+.bar-dim {
+  opacity: 0.4;
+}
+.bar-cdi {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+.bar-cdi-key {
+  width: 12px;
+  height: 0;
+  border-top: 2px solid var(--ink);
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
 .perf-readout {
   font-size: var(--fs-13);
   margin: 0;

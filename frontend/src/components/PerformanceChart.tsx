@@ -4,6 +4,7 @@ import { declutter, monthTicks, niceTicks, shortWeek } from "../lib/chart";
 import { duracao, money, pct, signedMoney, signedPct } from "../lib/format";
 import { Plot, PointMark } from "./chart/Plot";
 import { WealthChart } from "./performance/WealthChart";
+import { WeeklyBars } from "./performance/WeeklyBars";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -413,6 +414,22 @@ export function PerformanceChart({
             </p>
           </div>
           {!poucosPontos && <WealthChart points={points} active={hover} onActive={setHover} />}
+        </section>
+      )}
+
+      {!poucosPontos && (
+        <section className="card perf">
+          <h3>Semana a semana</h3>
+          <WeeklyBars
+            points={points}
+            cdi={disponiveis.find((b) => b.code === "CDI")?.values ?? null}
+            active={hover}
+            onActive={setHover}
+          />
+          <p className="muted perf-note">
+            Uma semana sozinha é quase só ruído: serve para achar a semana que explica um salto na
+            curva, não para julgar a carteira.
+          </p>
         </section>
       )}
     </div>
