@@ -13,12 +13,12 @@ import { PlanControls } from "../components/PlanControls";
 import { RankedList } from "../components/RankedList";
 import { HojeVsAlvo } from "../components/HojeVsAlvo";
 import { PaceCard } from "../components/PaceCard";
-import { buildComparison } from "../lib/comparison";
+import { buildComparison, monthsAtPace } from "../lib/comparison";
 import { HealthBanner } from "../components/HealthBanner";
 import { FixedIncomeSuggestionCard } from "../components/FixedIncomeSuggestionCard";
 import type { PlanRequest } from "../types";
 import { classLabel } from "../lib/classes";
-import { shortDateTime } from "../lib/format";
+import { money, pct, shortDateTime } from "../lib/format";
 import { Icon } from "../components/Icon";
 
 export function PlanPage() {
@@ -57,6 +57,19 @@ export function PlanPage() {
 
   const planError = plan.error instanceof ApiError ? plan.error : null;
   const portfolioUnavailable = planError?.status === 503;
+
+  // O que o teto do piso faz, no ritmo medido: a frase embaixo do slider.
+  const efeitoDoPiso = (share: number): string | null => {
+    const deficit = fixedIncome.data?.floor?.deficit ?? 0;
+    const ritmo = pace.data?.pace ?? null;
+    if (deficit <= 0) return "O piso da reserva já está coberto: o teto não muda o plano agora.";
+    if (ritmo == null) return null;
+    if (share <= 0) return "Com 0%, o piso não recebe aporte e não fecha.";
+    const meses = monthsAtPace(deficit, ritmo * Math.min(1, share));
+    return `Com ${pct(share, 0)}, o piso (faltam ${money(deficit)}) fecha em ≈ ${
+      meses === 1 ? "1 mês" : `${meses} meses`
+    } no seu ritmo.`;
+  };
 
   const submit = (req: PlanRequest) => {
     setLastReq(req);
@@ -98,6 +111,7 @@ export function PlanPage() {
             loading={plan.isPending}
             onSubmit={submit}
             onFloorShareChange={setAjustePiso}
+            floorEffect={efeitoDoPiso}
           />
 
           {/* O plano leva até 60 segundos. Sem região viva, quem usa leitor de tela aperta o

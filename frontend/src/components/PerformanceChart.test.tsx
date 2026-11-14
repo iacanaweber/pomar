@@ -102,8 +102,8 @@ describe("PerformanceChart", () => {
     });
     expect(screen.getAllByText(/Semana até/)[0]).toHaveTextContent(/Semana até \d{2}\/\d{2}/);
     // No toque a leitura fica presa: o link devolve à última semana, nos três cards.
-    fireEvent.click(screen.getAllByRole("button", { name: "voltar à última" })[0]);
-    expect(screen.queryAllByRole("button", { name: "voltar à última" })).toHaveLength(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "voltar à última semana" })[0]);
+    expect(screen.queryAllByRole("button", { name: "voltar à última semana" })).toHaveLength(0);
     expect(screen.getAllByText(/Última semana, até/)).toHaveLength(3);
     fireEvent.pointerDown(container.querySelector(".chart-capture")!, {
       clientX: 10_000,

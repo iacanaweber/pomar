@@ -21,6 +21,9 @@ interface Props {
   /** O "máximo do aporte para o piso" do slider, AO VIVO: o diagnóstico ao lado (Hoje vs
    *  Alvo) usa este valor, e não o salvo, para responder ao ajuste na hora. */
   onFloorShareChange?: (share: number) => void;
+  /** O efeito do teto, em uma frase, logo abaixo do slider: no celular o diagnóstico que
+   *  ele muda fica duas telas acima, e mexer sem ver nada mudar parecia não funcionar. */
+  floorEffect?: (share: number) => string | null;
 }
 
 /** Aporte assumido quando o campo fica vazio — só para VER as recomendações. */
@@ -32,6 +35,7 @@ export function PlanControls({
   loading,
   onSubmit,
   onFloorShareChange,
+  floorEffect,
 }: Props) {
   const [aporte, setAporte] = useState("");
   const [touched, setTouched] = useState(false);
@@ -230,6 +234,9 @@ export function PlanControls({
               </div>
             </label>
           </div>
+          {floorEffect?.(pctToShare(floorSharePct)) && (
+            <span className="adv-effect">{floorEffect(pctToShare(floorSharePct))}</span>
+          )}
           {/* O slider vale para ESTE plano. A Carteira lê o padrão salvo, e sem este aviso o
               diagnóstico de lá ficava no valor antigo sem explicação. */}
           {preferences && floorSharePct !== shareToPct(preferences.reserve_floor_share) && (

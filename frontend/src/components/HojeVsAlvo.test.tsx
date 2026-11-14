@@ -97,10 +97,18 @@ describe("Para chegar ao alvo: o piso e o teto por aporte", () => {
         paraOAlvo={{ ritmo, floorDeficit: 1000, floorShare: 0.15 }}
       />,
     );
-    expect(frase()).toHaveTextContent("com no máximo 15% de cada aporte indo para ele");
+    expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent(
+      "recebe só até 15% de cada aporte",
+    );
+    // e a letra miúda não repete o que a frase de cima já explicou
+    expect(frase()).not.toHaveTextContent("fecha por último");
     expect(frase()).toHaveTextContent("o valor dele se ajusta na Reserva");
     // 15% de 500 = 75/mês: 1000 de piso em 14 meses, contra 4 do total
     expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent("≈ 14 meses");
+    // e a frase diz por que o valor (2000 a 500/mês = 4 meses) e o prazo não fecham
+    expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent(
+      "O valor em si entra em ≈ 4 meses",
+    );
 
     rerender(
       <HojeVsAlvo

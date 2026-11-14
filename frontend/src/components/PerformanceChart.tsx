@@ -8,7 +8,7 @@ import { lineCap, seriesRank, seriesStyle } from "./performance/series";
 import { SeriesSwatch } from "./performance/SeriesSwatch";
 import { WealthChart } from "./performance/WealthChart";
 import { WeeklyBars } from "./performance/WeeklyBars";
-import { WeekLabel } from "./performance/WeekLabel";
+import { VoltarUltima, WeekLabel } from "./performance/WeekLabel";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -203,6 +203,13 @@ export function PerformanceChart({
           </button>
         ))}
       </div>
+      {/* Avisos da série (poucas semanas, lacunas) valem para os três cards: aqui, e não no
+          pé do primeiro, onde ninguém os ligava aos outros dois. */}
+      {(data.warnings ?? []).map((w, i) => (
+        <p className="muted perf-note" key={i}>
+          {w}
+        </p>
+      ))}
 
       <section className="card perf">
         <h3>Sua carteira × referências</h3>
@@ -251,7 +258,7 @@ export function PerformanceChart({
                   Math.max(2, Math.floor(w / 46)),
                 )
               }
-              marginRight={80}
+              marginRight={86}
               active={lido}
               onActive={ler}
               ariaLabel={`Retorno acumulado em ${points.length} semanas: ${series
@@ -306,18 +313,16 @@ export function PerformanceChart({
                         <g key={s.code}>
                           <line
                             x1={right + 4}
-                            x2={right + 14}
+                            x2={right + 20}
                             y1={ys[k]}
                             y2={ys[k]}
                             stroke={s.color}
                             strokeWidth={s.hero ? 3 : 2.5}
-                            strokeDasharray={
-                              s.dash === "0" ? undefined : s.dash.startsWith("0 ") ? "0 4" : "3 2"
-                            }
+                            strokeDasharray={s.dash === "0" ? undefined : s.dash}
                             strokeLinecap={lineCap(s.dash)}
                           />
                           <text
-                            x={right + 17}
+                            x={right + 23}
                             y={ys[k] + 4}
                             className={`perf-label ${s.hero ? "perf-label-hero" : ""}`}
                           >
@@ -347,7 +352,7 @@ export function PerformanceChart({
 
             <p className="perf-readout">
               {/* Num span só: solto no flex, o ":" virava item próprio, longe da data. */}
-              <WeekLabel weekEnd={points[ativo].week_end} lida={lido != null} onVoltar={voltar} />
+              <WeekLabel weekEnd={points[ativo].week_end} lida={lido != null} />
               {series.map((s) => (
                 <span key={s.code} className="perf-readout-item">
                   <SeriesSwatch color={s.color} dash={s.dash} strong={s.hero} />
@@ -360,6 +365,7 @@ export function PerformanceChart({
                   )}
                 </span>
               ))}
+              <VoltarUltima onVoltar={voltar} />
             </p>
           </>
         )}
@@ -426,19 +432,15 @@ export function PerformanceChart({
           Séries partem de zero no início da janela.
           {series.some((s) => s.proxy) && " “via”: proxy por ETF, com taxa e desvio."}
         </p>
-
-        {(data.warnings ?? []).map((w, i) => (
-          <p className="muted perf-note" key={i}>
-            {w}
-          </p>
-        ))}
       </section>
 
       <section className="card perf">
         <h3>Quanto foi aporte, quanto foi rendimento</h3>
         <div className="perf-stats">
           <div className="perf-stat">
-            <span className="muted">Patrimônio</span>
+            <span className="muted">
+              Patrimônio em {shortWeek(points[points.length - 1].week_end)}
+            </span>
             <strong>{money(data.current_value)}</strong>
           </div>
           {/* Taxa do DINHEIRO, sensível a quando cada aporte entrou: mora aqui, longe dos

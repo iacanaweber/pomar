@@ -222,8 +222,17 @@ export function ProjectionView({
             .reverse()
             .map(([k, v]) => `L${x(k).toFixed(1)},${y(v).toFixed(1)}`)
             .join(" ")} Z`;
-          // Rótulos da ponta: as três faixas e o que saiu do bolso.
-          const pontas = [...series.map((s) => s.values[fim]), aportes[fim]];
+          // Rótulos da ponta: as três faixas e o que saiu do bolso. Em prazo curto a faixa
+          // tem poucos px e os quatro valores empilhavam sem dizer qual era qual: aí só o
+          // cenário escolhido e o aportado (a faixa segue na leitura e na tabela).
+          const faixaLarga = y(baixa[fim]) - y(alta[fim]) >= 26;
+          const rotulos = [
+            ...series
+              .map((s, k) => ({ v: s.values[fim], hero: s.rate === r, k }))
+              .filter((p) => faixaLarga || p.hero),
+            { v: aportes[fim], hero: false, k: -1 },
+          ];
+          const pontas = rotulos.map((p) => p.v);
           const ys = declutter(
             pontas.map((v) => y(v)),
             13,
@@ -250,16 +259,14 @@ export function ProjectionView({
                   className="proj-mark"
                 />
               ))}
-              {pontas.map((v, k) => (
+              {rotulos.map((p, k) => (
                 <text
-                  key={k}
+                  key={p.k}
                   x={right + 6}
                   y={ys[k] + 4}
-                  className={`perf-label ${
-                    k < series.length && series[k].rate === r ? "perf-label-hero" : ""
-                  }`}
+                  className={`perf-label ${p.hero ? "perf-label-hero" : ""}`}
                 >
-                  {moneyCompact(v)}
+                  {moneyCompact(p.v)}
                 </text>
               ))}
               {lido != null && (

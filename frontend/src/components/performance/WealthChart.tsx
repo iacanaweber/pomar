@@ -3,7 +3,7 @@ import type { PerformanceResponse } from "../../types";
 import { enteredSeries, monthTicks, niceTicks } from "../../lib/chart";
 import { money, moneyCompact, signedMoney } from "../../lib/format";
 import { Plot, PointMark } from "../chart/Plot";
-import { WeekLabel } from "./WeekLabel";
+import { VoltarUltima, WeekLabel } from "./WeekLabel";
 
 type Points = NonNullable<PerformanceResponse["points"]>;
 
@@ -109,7 +109,7 @@ export function WealthChart({
       </Plot>
 
       <p className="perf-readout">
-        <WeekLabel weekEnd={points[ativo].week_end} lida={active != null} onVoltar={onVoltar} />
+        <WeekLabel weekEnd={points[ativo].week_end} lida={active != null} />
         <span className="perf-readout-item">
           <span
             className="perf-swatch"
@@ -120,7 +120,7 @@ export function WealthChart({
         </span>
         <span className="perf-readout-item">
           <span className="wealth-key" aria-hidden="true" />
-          entrou {money(entrou[ativo])}
+          investido {money(entrou[ativo])}
         </span>
         <span className="perf-readout-item">
           rendimento{" "}
@@ -128,6 +128,7 @@ export function WealthChart({
             {signedMoney(rendimento)}
           </strong>
         </span>
+        <VoltarUltima onVoltar={onVoltar} />
       </p>
     </>
   );

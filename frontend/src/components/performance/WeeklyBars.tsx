@@ -2,7 +2,7 @@ import type { PerformanceResponse } from "../../types";
 import { monthTicks, niceTicks, weeklyFromCumulative } from "../../lib/chart";
 import { signedPct } from "../../lib/format";
 import { Plot, PointMark } from "../chart/Plot";
-import { WeekLabel } from "./WeekLabel";
+import { VoltarUltima, WeekLabel } from "./WeekLabel";
 
 type Points = NonNullable<PerformanceResponse["points"]>;
 
@@ -47,6 +47,8 @@ export function WeeklyBars({
       <Plot
         n={points.length}
         size="sm"
+        // A última barra é centrada na borda: meia largura (até 9px) cai na margem.
+        marginRight={12}
         yTicks={yTicks}
         yFormat={yFormat}
         xTicks={(w) =>
@@ -92,14 +94,6 @@ export function WeeklyBars({
                     y2={y(cdiMedia)}
                     className="bar-cdi-line"
                   />
-                  <text
-                    x={right}
-                    y={y(cdiMedia) - 5}
-                    textAnchor="end"
-                    className="chart-tick chart-tick-y"
-                  >
-                    CDI ≈ {signedPct(cdiMedia, 2)}/semana
-                  </text>
                 </>
               )}
               {semana.map((v, i) =>
@@ -119,19 +113,23 @@ export function WeeklyBars({
       </Plot>
 
       <p className="perf-readout">
-        <WeekLabel weekEnd={points[ativo].week_end} lida={active != null} onVoltar={onVoltar} />
+        <WeekLabel weekEnd={points[ativo].week_end} lida={active != null} />
         <span className="perf-readout-item">
           carteira{" "}
           <strong className={(semana[ativo] ?? 0) >= 0 ? "perf-up" : "perf-down"}>
             {signedPct(semana[ativo], 2)}
           </strong>
         </span>
-        {cdiSemana && (
+        {/* A linha é o CDI MÉDIO da janela; o da semana lida é outro número, e os dois
+            vêm escritos para o traço não ser lido como o da semana. */}
+        {cdiMedia != null && (
           <span className="perf-readout-item">
             <span className="bar-cdi-key" aria-hidden="true" />
-            CDI {signedPct(cdiSemana[ativo], 2)}
+            CDI médio {signedPct(cdiMedia, 2)}/sem.
+            {cdiSemana?.[ativo] != null && ` · na semana ${signedPct(cdiSemana[ativo], 2)}`}
           </span>
         )}
+        <VoltarUltima onVoltar={onVoltar} />
       </p>
     </>
   );

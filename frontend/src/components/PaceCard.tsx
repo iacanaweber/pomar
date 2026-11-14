@@ -56,7 +56,18 @@ export function PaceCard({
   const lido = hover != null && hover < meses.length ? hover : null;
   const ativo = lido ?? meses.length - 1;
   const valores = meses.map((m) => m.net);
-  const yTicks = niceTicks(Math.min(0, ...valores), Math.max(0, ...valores, ritmo.pace ?? 0, 1), 3);
+  const maximo = Math.max(0, ...valores, ritmo.pace ?? 0, 1);
+  const minimo = Math.min(0, ...valores);
+  // Um mês de −R$ 255 não merece um quarto da altura com "−R$ 5 mil": abaixo de 10% do
+  // máximo o eixo começa no zero e a barra negativa aparece como um traço vermelho.
+  const yTicks = niceTicks(-minimo < maximo * 0.1 ? 0 : minimo, maximo, 3);
+  const faixaY = yTicks[yTicks.length - 1] - yTicks[0] || 1;
+  // O rótulo de tick colado na linha da média era lido como o valor dela; o "R$ 0" da
+  // base caía em cima da primeira barra e não diz nada que a linha de base não diga.
+  const yFormat = (v: number) =>
+    v === 0 || (ritmo.pace != null && Math.abs(v - ritmo.pace) < faixaY * 0.12)
+      ? ""
+      : moneyCompact(v);
 
   return (
     <section className="card perf pace-card">
@@ -104,7 +115,7 @@ export function PaceCard({
             size="sm"
             band
             yTicks={yTicks}
-            yFormat={moneyCompact}
+            yFormat={yFormat}
             xTicks={(w) => {
               const passo = Math.max(1, Math.ceil(meses.length / Math.max(2, Math.floor(w / 44))));
               return meses
@@ -153,7 +164,7 @@ export function PaceCard({
                         textAnchor="end"
                         className="chart-tick chart-tick-y"
                       >
-                        média
+                        média {moneyCompact(ritmo.pace)}
                       </text>
                     </>
                   )}

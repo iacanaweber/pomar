@@ -30,7 +30,9 @@ function DeviationRow({ row, scale }: { row: ComparisonRow; scale: number }) {
         />
       </span>
       <span className="cmp-nums">
-        <span className="cmp-delta">{signedPp(deltaPp, 2)}</span>
+        {/* Hoje − alvo, o mesmo sinal da tabela do Hoje vs Alvo ao lado: negativo é o que
+            falta, e é para a esquerda que a barra aponta. */}
+        <span className="cmp-delta">{signedPp(-deltaPp, 2)}</span>
         <span className="muted cmp-detail">
           {pctPts(row.currentPct, 2)} → {pctPts(row.targetPct ?? 0, 2)}
         </span>
@@ -217,7 +219,7 @@ export function PortfolioVsTarget({ comparison }: { comparison: Comparison }) {
                   />
                 </span>
                 <span className="cmp-nums">
-                  <span className="cmp-delta">{signedPp(b.deltaPp, 2)}</span>
+                  <span className="cmp-delta">{signedPp(-b.deltaPp, 2)}</span>
                   <span className="muted cmp-detail">
                     {pctPts(b.currentPct, 2)} → {pctPts(b.targetPct, 2)}
                   </span>

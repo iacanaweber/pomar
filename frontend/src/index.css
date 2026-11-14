@@ -1169,6 +1169,18 @@ select {
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
+/* No painel de ajustes o fundo é quase o --track: o trilho sumia (≈1:1). Aqui ele usa a
+   linha, um degrau acima. */
+.advanced .weight-slider::-webkit-slider-runnable-track {
+  background: var(--line);
+}
+.advanced .weight-slider::-moz-range-track {
+  background: var(--line);
+}
+.adv-effect {
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
 .adv-row .field {
   flex: 1;
   min-width: 110px;

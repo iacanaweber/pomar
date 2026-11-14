@@ -14,7 +14,7 @@ const prefs = {
   class_targets: {},
 } as unknown as Preferences;
 
-function montar(onFloorShareChange = vi.fn()) {
+function montar(onFloorShareChange = vi.fn(), floorEffect?: (share: number) => string | null) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
@@ -24,6 +24,7 @@ function montar(onFloorShareChange = vi.fn()) {
           loading={false}
           onSubmit={() => {}}
           onFloorShareChange={onFloorShareChange}
+          floorEffect={floorEffect}
         />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -46,5 +47,13 @@ describe("PlanControls: o teto do piso", () => {
     expect(screen.queryByText(/Vale só para este plano/)).toBeNull();
     fireEvent.change(screen.getByRole("slider"), { target: { value: "20" } });
     expect(screen.getByText(/Vale só para este plano/)).toHaveTextContent("padrão salvo (15%)");
+  });
+
+  it("o efeito do teto aparece logo abaixo do slider e acompanha o valor", () => {
+    montar(vi.fn(), (share) => `teto ${Math.round(share * 100)}%`);
+    fireEvent.click(screen.getByRole("button", { name: /Ajustes avançados/ }));
+    expect(screen.getByText("teto 15%")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("slider"), { target: { value: "30" } });
+    expect(screen.getByText("teto 30%")).toBeInTheDocument();
   });
 });

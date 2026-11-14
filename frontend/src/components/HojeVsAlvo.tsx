@@ -1,6 +1,7 @@
 import {
   AT_TARGET_PP,
   contributionToTarget,
+  monthsAtPace,
   monthsToTarget,
   type Comparison,
   type ComparisonRow,
@@ -205,6 +206,7 @@ function ParaOAlvo({
   const nomeDaClasse = alvo.bindingCls ? (CLASS_LABEL[alvo.bindingCls] ?? alvo.bindingCls) : "";
   const teto = pct(Math.min(1, floorShare), 0);
   const emMeses = (m: number) => (m === 1 ? "1 mês" : `${m} meses`);
+  const valorEmMeses = monthsAtPace(alvo.amount, pace);
 
   const quemDitaOValor = alvo.floorBinds
     ? `Quem dita o valor é o piso da reserva: a renda fixa ainda precisa de ${money(
@@ -216,7 +218,9 @@ function ParaOAlvo({
   const quemDitaOPrazo = prazo.floorSetsPace
     ? prazo.months == null
       ? " O piso não recebe aporte (máximo do aporte para o piso em 0%), e sem isso o alvo não fecha."
-      : ` O prazo é o do piso: com no máximo ${teto} de cada aporte indo para ele, fecha por último.`
+      : valorEmMeses != null && valorEmMeses < prazo.months
+        ? "" // a frase de cima já diz que o prazo é o do piso, e por quê
+        : ` O prazo é o do piso: com no máximo ${teto} de cada aporte indo para ele, fecha por último.`
     : floorDeficit > 0 && prazo.months != null
       ? ` Com até ${teto} de cada aporte indo para o piso, ele fecha antes do resto.`
       : "";
@@ -232,6 +236,15 @@ function ParaOAlvo({
               <> (≈ {emMeses(prazoRecente)} no ritmo recente)</>
             )}
             , a preço constante.
+            {/* Sem isto o valor e o prazo não fecham na conta de quem lê: 21 mil a 6 mil
+                por mês dá 4 meses, e a frase dizia 8. */}
+            {prazo.floorSetsPace && valorEmMeses != null && valorEmMeses < prazo.months && (
+              <>
+                {" "}
+                O valor em si entra em ≈ {emMeses(valorEmMeses)}; o resto do prazo é o piso da
+                reserva, que recebe só até {teto} de cada aporte.
+              </>
+            )}
           </>
         ) : (
           <>, a preço constante.</>
