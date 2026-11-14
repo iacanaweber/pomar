@@ -240,6 +240,11 @@ O **benchmark composto** ("Sua estratégia") é o único comparável metodologic
 defensável: confronta a execução da estratégia com a estratégia. O Ibovespa fica como
 referência cultural, não como critério.
 
+**Índice sem dado na semana vira lacuna**, como a semana perdida da carteira: um nível de
+mais de seis dias é de outra semana, e repeti-lo desenhava um trecho plano que não existiu
+(o IPCA, mensal e publicado com atraso, é a exceção). O composto fica em branco na semana
+em que um componente falhou, em vez de trocar de receita só naquela semana.
+
 ### Captura
 
 Semanal, fechando no domingo, chave `yyyy-Www`. O container pode estar desligado no

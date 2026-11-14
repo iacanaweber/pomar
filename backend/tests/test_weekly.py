@@ -240,6 +240,24 @@ def test_serie_acumulada_parte_de_zero_no_primeiro_ponto():
     assert vals == [pytest.approx(0.0), pytest.approx(0.10)]
 
 
+def test_nivel_velho_demais_vira_lacuna():
+    """Semana sem observação do índice não herda a da semana anterior: em 2026-10-25 o
+    Ibovespa repetiu o de 16/10 e a tela mostrou um retorno que não existiu."""
+    serie = [{"obs_date": "2026-10-16", "level": 100.0},
+             {"obs_date": "2026-10-30", "level": 90.0}]
+    semanas = [D("2026-10-18"), D("2026-10-25"), D("2026-11-01")]
+    assert bm.level_at(serie, D("2026-10-25")) == 100.0  # sem limite, como antes
+    assert bm.level_at(serie, D("2026-10-25"), 6) is None
+    assert bm.cumulative_series(serie, semanas, 6) == [
+        pytest.approx(0.0), None, pytest.approx(-0.10)]
+
+
+def test_idade_maxima_por_indice():
+    assert bm.max_age_days("IBOV") == 6
+    assert bm.max_age_days("CDI") == 6
+    assert bm.max_age_days("IPCA") is None  # mensal, publicado com atraso
+
+
 def test_sem_dado_a_serie_devolve_none_sem_estourar():
     assert bm.cumulative_series([], [D("2026-05-08")]) == [None]
 
@@ -298,6 +316,23 @@ def test_composto_renormaliza_quando_um_indice_falta():
     vals = bm.composite_series({"IBOV": 0.5, "IFIX": 0.5}, series,
                                [D("2026-05-08"), D("2026-05-15")])
     assert vals[-1] == pytest.approx(0.10)  # e não 0.05
+
+
+def test_composto_fica_em_branco_na_semana_em_que_um_componente_falhou():
+    """Renormalizar só naquela semana trocaria a receita do composto e desenharia um
+    degrau que não aconteceu."""
+    series = {
+        "IBOV": [{"obs_date": "2026-10-16", "level": 100.0},
+                 {"obs_date": "2026-10-30", "level": 110.0}],
+        "CDI": [{"obs_date": "2026-10-16", "level": 100.0},
+                {"obs_date": "2026-10-23", "level": 101.0},
+                {"obs_date": "2026-10-30", "level": 102.0}],
+    }
+    vals = bm.composite_series({"IBOV": 0.5, "CDI": 0.5}, series,
+                               [D("2026-10-18"), D("2026-10-25"), D("2026-11-01")])
+    assert vals[0] == pytest.approx(0.0)
+    assert vals[1] is None
+    assert vals[2] == pytest.approx(0.06)
 
 
 def test_proxy_de_indice_e_declarado():

@@ -118,7 +118,7 @@ async def performance(
     por_codigo = await weekly_repo.all_levels(db)
     series: List[BenchmarkSeries] = []
     for code, meta in bm.BENCHMARKS.items():
-        valores = bm.cumulative_series(por_codigo.get(code, []), datas)
+        valores = bm.cumulative_series(por_codigo.get(code, []), datas, bm.max_age_days(code))
         if all(v is None for v in valores):
             continue
         series.append(BenchmarkSeries(

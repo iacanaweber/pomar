@@ -144,8 +144,24 @@ def accumulate(rates_pct: Sequence[Dict[str, Any]], base: float = 100.0) -> List
     return out
 
 
-def level_at(series: Sequence[Dict[str, Any]], when: date) -> Optional[float]:
-    """Nível na data, ou o último ANTERIOR a ela.
+# Idade máxima do nível que ainda vale para uma data, por índice. Os de pregão e o CDI
+# têm observação toda semana (a sexta, ou a véspera de um feriado): um nível de mais de
+# seis dias é de OUTRA semana, e usá-lo desenhava um trecho plano que não existiu (em
+# 2026-10-25 o Ibovespa repetiu o de 16/10 e a tela leu "+19,5%" numa semana sem dado).
+# O IPCA é mensal e sai com um mês de atraso: o último nível conhecido é o certo.
+DEFAULT_MAX_AGE_DAYS = 6
+MAX_AGE_DAYS: Dict[str, Optional[int]] = {"IPCA": None}
+
+
+def max_age_days(code: str) -> Optional[int]:
+    return MAX_AGE_DAYS.get(code, DEFAULT_MAX_AGE_DAYS)
+
+
+def level_at(
+    series: Sequence[Dict[str, Any]], when: date, max_age: Optional[int] = None
+) -> Optional[float]:
+    """Nível na data, ou o último ANTERIOR a ela — desde que não tenha mais de `max_age`
+    dias (sem limite quando `None`).
 
     "Último anterior" e não "mais próximo": o índice pode não ter observação no domingo
     do fechamento (não há pregão), e usar um valor do FUTURO para fechar uma semana
@@ -161,6 +177,10 @@ def level_at(series: Sequence[Dict[str, Any]], when: date) -> Optional[float]:
             break
     if melhor is None:
         return None
+    if max_age is not None:
+        d = date.fromisoformat(str(melhor.get("obs_date") or melhor.get("date"))[:10])
+        if (when - d).days > max_age:
+            return None
     try:
         return float(melhor["level"])
     except (KeyError, TypeError, ValueError):
@@ -179,19 +199,20 @@ def window_return(
 
 
 def cumulative_series(
-    series: Sequence[Dict[str, Any]], dates: Sequence[date]
+    series: Sequence[Dict[str, Any]], dates: Sequence[date], max_age: Optional[int] = None
 ) -> List[Optional[float]]:
     """Retorno acumulado do índice em cada data, com base na PRIMEIRA data da janela.
 
     É o formato que o gráfico consome: todas as séries partindo de zero no mesmo ponto,
-    que é o que torna a comparação com o TWR da carteira legível.
+    que é o que torna a comparação com o TWR da carteira legível. Semana sem nível
+    recente (`max_age`) vira `None`: lacuna, como a semana perdida da carteira.
     """
     if not dates:
         return []
-    base = level_at(series, dates[0])
+    base = level_at(series, dates[0], max_age)
     out: List[Optional[float]] = []
     for d in dates:
-        nivel = level_at(series, d)
+        nivel = level_at(series, d, max_age)
         out.append(
             round(nivel / base - 1.0, 8) if (base and base > 0 and nivel is not None) else None
         )
@@ -204,21 +225,26 @@ def composite_series(
 ) -> List[Optional[float]]:
     """Retorno acumulado do benchmark COMPOSTO — média ponderada dos componentes.
 
-    Renormaliza entre os componentes que de fato têm dado na data: sem isso, um índice
-    que falhou puxaria o composto para baixo como se tivesse rendido zero.
+    Componente SEM NENHUM dado na janela (índice que nunca veio) sai, e os pesos se
+    renormalizam entre os outros: sem isso ele puxaria o composto para baixo como se
+    tivesse rendido zero. Componente que existe e falhou numa semana deixa a semana do
+    composto em branco: renormalizar só nela trocaria a receita no meio da série e
+    desenharia um degrau que não aconteceu.
     """
     out: List[Optional[float]] = []
-    per_code = {code: cumulative_series(by_code.get(code, []), dates) for code in weights}
+    per_code = {
+        code: cumulative_series(by_code.get(code, []), dates, max_age_days(code))
+        for code in weights
+    }
+    presentes = {c: p for c, p in weights.items() if any(v is not None for v in per_code[c])}
+    soma_peso = sum(presentes.values())
     for i, _ in enumerate(dates):
-        soma_peso = 0.0
-        acc = 0.0
-        for code, peso in weights.items():
-            v = per_code[code][i] if i < len(per_code[code]) else None
-            if v is None:
-                continue
-            acc += peso * v
-            soma_peso += peso
-        out.append(round(acc / soma_peso, 8) if soma_peso > 0 else None)
+        valores = [per_code[c][i] if i < len(per_code[c]) else None for c in presentes]
+        if soma_peso <= 0 or any(v is None for v in valores):
+            out.append(None)
+            continue
+        acc = sum(p * v for p, v in zip(presentes.values(), valores))
+        out.append(round(acc / soma_peso, 8))
     return out
 
 
