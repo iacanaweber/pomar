@@ -338,9 +338,13 @@ export function ProjectionView({
                   <td>{moneyCompact(aportes[k])}</td>
                   <td>
                     <strong>{moneyCompact(escolhida.values[k])}</strong>
-                    <span className="muted proj-sub">
-                      {moneyCompact(baixa[k])} a {moneyCompact(alta[k])}
-                    </span>
+                    {/* Em prazo curto a faixa arredondada vira "R$ 65 mil a R$ 65 mil":
+                        ruído, não informação. */}
+                    {moneyCompact(baixa[k]) !== moneyCompact(alta[k]) && (
+                      <span className="muted proj-sub">
+                        {moneyCompact(baixa[k])} a {moneyCompact(alta[k])}
+                      </span>
+                    )}
                   </td>
                   <td>{moneyCompact(sustainableIncome(escolhida.values[k], floor))}</td>
                 </tr>

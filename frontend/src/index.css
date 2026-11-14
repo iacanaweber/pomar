@@ -2905,6 +2905,7 @@ select {
 }
 .perf-voltar {
   font-size: inherit;
+  font-weight: 500;
   padding: 0;
   min-height: 0;
 }
@@ -3119,9 +3120,11 @@ select {
   display: block;
   flex-shrink: 0;
 }
+/* Desligada: a amostra recua, mas continua lendo como a linha que vai entrar (a 40%
+   o pontilhado sumia no escuro). */
 .perf-swatch-off {
   display: inline-flex;
-  opacity: 0.4;
+  opacity: 0.6;
 }
 .perf-swatch {
   width: 12px;

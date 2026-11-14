@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { declutter, monthTicks, nearestIndex, niceTicks } from "./chart";
+import { bandIndex, declutter, monthTicks, nearestIndex, niceTicks } from "./chart";
 
 describe("niceTicks", () => {
   it("cobre o domínio com passos redondos", () => {
@@ -90,5 +90,16 @@ describe("nearestIndex", () => {
     expect(nearestIndex(60, 5, 10, 110)).toBe(2);
     expect(nearestIndex(48, 5, 10, 110)).toBe(2);
     expect(nearestIndex(30, 1, 10, 110)).toBe(0);
+  });
+});
+
+describe("bandIndex", () => {
+  it("cada ponto é uma faixa inteira, inclusive nas bordas", () => {
+    expect(bandIndex(0, 7, 0, 70)).toBe(0);
+    expect(bandIndex(9.9, 7, 0, 70)).toBe(0);
+    expect(bandIndex(10, 7, 0, 70)).toBe(1);
+    expect(bandIndex(69, 7, 0, 70)).toBe(6);
+    expect(bandIndex(500, 7, 0, 70)).toBe(6);
+    expect(bandIndex(-5, 7, 0, 70)).toBe(0);
   });
 });

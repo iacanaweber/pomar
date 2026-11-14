@@ -19,7 +19,15 @@ function somaMeses(yyyyMm: string, k: number): string {
  *  últimos vem embaixo como ritmo recente, o contraponto que um 13º não infla. As barras
  *  mostram de onde a média sai: um mês negativo (venda líquida) puxa a média, e isso tem
  *  de estar à vista, não escondido num número só. */
-export function PaceCard({ ritmo }: { ritmo: ContributionPace | undefined }) {
+export function PaceCard({
+  ritmo,
+  compact = false,
+}: {
+  ritmo: ContributionPace | undefined;
+  /** Sem as barras: no Plantar o card fica entre o diagnóstico e o formulário, e no
+   *  celular empurrava a ação principal da tela para baixo. */
+  compact?: boolean;
+}) {
   const [hover, setHover] = useState<number | null>(null);
   if (!ritmo) return null;
 
@@ -89,11 +97,12 @@ export function PaceCard({ ritmo }: { ritmo: ContributionPace | undefined }) {
         </p>
       )}
 
-      {meses.length > 1 && (
+      {!compact && meses.length > 1 && (
         <>
           <Plot
             n={meses.length}
             size="sm"
+            band
             yTicks={yTicks}
             yFormat={moneyCompact}
             xTicks={(w) => {
@@ -109,8 +118,7 @@ export function PaceCard({ ritmo }: { ritmo: ContributionPace | undefined }) {
               .join(", ")}`}
           >
             {({ x, y, left, right }) => {
-              const passoX = meses.length > 1 ? (right - left) / (meses.length - 1) : right - left;
-              const larg = Math.max(6, Math.min(26, passoX * 0.6));
+              const larg = Math.max(6, Math.min(26, ((right - left) / meses.length) * 0.6));
               return (
                 <>
                   {meses.map((m, i) => {

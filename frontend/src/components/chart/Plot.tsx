@@ -1,6 +1,6 @@
 import type { PointerEvent, ReactNode } from "react";
 import { useWidth } from "../../hooks/useWidth";
-import { nearestIndex, type XTick } from "../../lib/chart";
+import { bandIndex, nearestIndex, type XTick } from "../../lib/chart";
 
 /** Escalas que a moldura entrega ao conteúdo, em px reais. */
 export interface Scales {
@@ -32,6 +32,7 @@ export function Plot({
   xTicks,
   marginRight = 8,
   size = "md",
+  band = false,
   active,
   onActive,
   ariaLabel,
@@ -47,6 +48,9 @@ export function Plot({
   /** Espaço à direita para rótulos diretos na ponta das séries. */
   marginRight?: number;
   size?: "md" | "sm";
+  /** Barras por categoria (meses): cada ponto no MEIO de uma faixa, em vez de nas
+   *  bordas, para a primeira e a última barra não saírem cortadas. */
+  band?: boolean;
   active: number | null;
   /** Recebe também o tipo de ponteiro: no toque a leitura fica presa depois que o dedo
    *  sai, e quem usa o gráfico precisa saber disso para oferecer a volta. */
@@ -65,13 +69,22 @@ export function Plot({
   const lo = yTicks[0];
   const hi = yTicks[yTicks.length - 1];
 
-  const x = (i: number) => (n <= 1 ? left : left + (i / (n - 1)) * (right - left));
+  const x = (i: number) =>
+    band
+      ? left + ((i + 0.5) / Math.max(1, n)) * (right - left)
+      : n <= 1
+        ? left
+        : left + (i / (n - 1)) * (right - left);
   const y = (v: number) => top + (1 - (v - lo) / (hi - lo || 1)) * (bottom - top);
 
   const ler = (e: PointerEvent<SVGRectElement>) => {
     const caixa = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
     if (!caixa) return;
-    onActive(nearestIndex(e.clientX - caixa.left, n, left, right), e.pointerType);
+    const px = e.clientX - caixa.left;
+    onActive(
+      band ? bandIndex(px, n, left, right) : nearestIndex(px, n, left, right),
+      e.pointerType,
+    );
   };
 
   const ancora = (px: number) =>

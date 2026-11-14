@@ -89,6 +89,13 @@ export function nearestIndex(px: number, n: number, x0: number, x1: number): num
   return Math.min(n - 1, Math.max(0, Math.round(t * (n - 1))));
 }
 
+/** Índice da FAIXA sob uma posição em px, quando cada ponto ocupa uma faixa de largura
+ *  igual (barras por mês): a primeira e a última barra ficam inteiras dentro da área. */
+export function bandIndex(px: number, n: number, x0: number, x1: number): number {
+  if (n <= 1 || x1 <= x0) return 0;
+  return Math.min(n - 1, Math.max(0, Math.floor(((px - x0) / (x1 - x0)) * n)));
+}
+
 /** "yyyy-mm-dd" -> "dd/mm/aa", a data da tabela. */
 export function shortDate(iso: string): string {
   const [a, m, d] = iso.slice(0, 10).split("-");
