@@ -127,6 +127,27 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "índice. Abaixo de um ano é o rendimento do período, não uma taxa anual: anualizar "
         "poucas semanas multiplica o ruído e o número passa a parecer projeção.",
     },
+    "projecao": {
+        "label": "Projeção",
+        "definition": "O patrimônio de hoje mais o aporte de todo mês, rendendo a uma taxa "
+        "fixa ACIMA da inflação (2%, 3,5% ou 5% ao ano). Tudo em reais de hoje: o aporte "
+        "sobe com a inflação, e o número de 30 anos é o que aquilo compraria hoje.",
+        "source": "calculado: juros compostos mensais sobre o patrimônio e o aporte, com o "
+        "aporte no fim de cada mês",
+        "interpretation": "Não usa o rendimento passado da carteira: semanas de série não dizem "
+        "nada sobre décadas. As faixas são baixas de propósito, porque projeção otimista é o "
+        "erro que só aparece tarde. É uma linha reta: a bolsa não sobe assim, e a ordem dos "
+        "anos ruins pesa perto da retirada. Antes de IR.",
+    },
+    "renda_sustentavel": {
+        "label": "Renda que o patrimônio sustenta",
+        "definition": "3,5% ao ano do patrimônio projetado, dividido por 12, sem contar o piso "
+        "da reserva: dinheiro de emergência não paga aposentadoria.",
+        "source": "calculado: (patrimônio − piso da reserva) × 3,5% ÷ 12",
+        "interpretation": "Retirar de 3% a 4% ao ano é uma convenção internacional "
+        "conservadora para o patrimônio durar; não há estudo brasileiro verificável. É uma "
+        "régua, não uma garantia, e o valor é antes de IR.",
+    },
     "min_ticket": {
         "label": "Ticket mínimo",
         "definition": "Valor mínimo para ABRIR uma posição nova. Reforço de posição que já "

@@ -2940,6 +2940,73 @@ select {
   flex-shrink: 0;
 }
 
+/* ===== Projeção ===== */
+.proj-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.proj-rate {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+/* A faixa entre 2% e 5%: o leque do que é plausível, recessivo. */
+.proj-band {
+  fill: color-mix(in oklab, var(--perf-hero) 12%, transparent);
+}
+.proj-line {
+  fill: none;
+  stroke: var(--perf-hero);
+  stroke-width: 1.5;
+  opacity: 0.45;
+}
+.proj-line-on {
+  fill: none;
+  stroke: var(--perf-hero);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.proj-contrib {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.proj-mark {
+  fill: var(--perf-hero);
+  stroke: var(--card);
+  stroke-width: 1.5;
+}
+.perf-table.proj-table {
+  font-size: var(--fs-13);
+}
+/* Quatro colunas em 296px: a célula quebra linha, e o espaço não-quebrável dentro de
+   cada valor ("R$ 2,15 mi") impede que um número se parta no meio. */
+.perf-table.proj-table th,
+.perf-table.proj-table td {
+  padding: 7px 5px;
+  vertical-align: top;
+  white-space: normal;
+}
+.perf-table.proj-table thead th:first-child {
+  text-align: left;
+}
+/* Segunda linha da célula: o mês de chegada, a faixa de 2% a 5%. */
+.proj-sub {
+  display: block;
+  font-size: var(--fs-11);
+  font-weight: 400;
+}
+.proj-notes {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 .perf-readout {
   font-size: var(--fs-13);
   margin: 0;

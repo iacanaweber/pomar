@@ -190,6 +190,20 @@ resgates de renda fixa dos lançamentos do próprio app. Um dividendo entra como
 preço cai ex-dividendo e o dinheiro sai do que é medido, então sem registrar a saída o TWR
 leria a queda como prejuízo.
 
+Abaixo da curva, dois gráficos que leem a mesma série semanal, com a leitura compartilhada
+(arrastar o dedo num move a semana dos outros):
+
+- **Patrimônio e dinheiro que entrou** — a linha do patrimônio e a do dinheiro líquido que
+  entrou desde o início da janela (a mesma conta do "aporte × mercado"). O vão entre as duas
+  é o que o mercado fez: verde onde o patrimônio passou do que entrou, vermelho onde ficou
+  abaixo.
+- **Semana a semana** — o retorno de cada semana em barra, com o CDI da mesma semana por
+  cima. Uma semana sozinha é ruído; o gráfico serve para achar a semana que explica um salto
+  da curva.
+
+Os gráficos são desenhados na largura real da tela, não num desenho fixo esticado: no
+celular o texto continua do tamanho de texto.
+
 ### Índices
 
 | Índice | Fonte |
@@ -230,6 +244,29 @@ Sem o Ghostfolio a semana **não é gravada**: a renda variável entraria como z
 congelaria uma queda falsa do tamanho da bolsa. A semana fica em aberto para a próxima
 tentativa, e se o domingo passar da janela sem captura, a Carteira e o Plantar avisam que
 ela está atrasada.
+
+---
+
+## Projeção
+
+A aba **Carteira → Projeção** projeta o patrimônio em 1, 5, 10, 20 e 30 anos, sempre em
+**reais de hoje**: o aporte sobe com a inflação e a taxa é o retorno ACIMA dela. Um número
+nominal de 30 anos parece riqueza e não é.
+
+- **Taxas fixas e baixas: 2%, 3,5% e 5% ao ano reais.** Nunca o rendimento realizado da
+  carteira: semanas de série não dizem nada sobre décadas, e projeção otimista é o erro que
+  só aparece tarde. A faixa entre 2% e 5% fica desenhada; o cenário escolhido, em destaque.
+- **O aporte parte do ritmo medido** (a mediana do dinheiro líquido dos últimos três meses,
+  a mesma do "Quanto falta, em tempo"); sem ritmo, do aporte habitual. Ele pode ser trocado
+  na tela para ver o "e se", sem salvar nada.
+- **Renda/mês** é 3,5% ao ano do patrimônio projetado, **sem o piso da reserva** (dinheiro
+  de emergência não paga aposentadoria), antes de IR. Retirar de 3% a 4% é convenção
+  internacional conservadora; não há estudo brasileiro verificável.
+- A linha tracejada é o que saiu do bolso; o vão até a projeção é o rendimento. A frase
+  "aportar R$ 500 a mais por mês soma ≈ R$ X" está lá porque a variável que está na mão de
+  quem aporta é o aporte, não o retorno.
+
+É linha reta: a bolsa não sobe assim, e a ordem dos anos ruins pesa perto da retirada.
 
 ---
 

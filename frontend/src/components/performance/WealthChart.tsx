@@ -1,22 +1,10 @@
 import { useId } from "react";
 import type { PerformanceResponse } from "../../types";
-import { monthTicks, niceTicks, shortWeek } from "../../lib/chart";
+import { enteredSeries, monthTicks, niceTicks, shortWeek } from "../../lib/chart";
 import { money, moneyCompact, signedMoney } from "../../lib/format";
 import { Plot, PointMark } from "../chart/Plot";
 
 type Points = NonNullable<PerformanceResponse["points"]>;
-
-/** O dinheiro que entrou, acumulado semana a semana: parte do patrimônio do início da
- *  janela e soma o fluxo líquido de cada semana seguinte. É a mesma conta do `invested`
- *  do servidor (fluxos de `pontos[1:]`, provento como saída), então na ponta o vão até o
- *  patrimônio é o `market_gain`. Em centavos, para a soma não arrastar resíduo. */
-export function enteredSeries(points: Points): number[] {
-  let acc = Math.round((points[0]?.total_value ?? 0) * 100);
-  return points.map((p, i) => {
-    if (i > 0) acc += Math.round((p.flow_net ?? 0) * 100);
-    return acc / 100;
-  });
-}
 
 /** Patrimônio × dinheiro que entrou: o desenho da frase de aporte × mercado.
  *

@@ -3,8 +3,7 @@ import { render, screen } from "@testing-library/react";
 
 import type { PerformanceResponse } from "../types";
 import { PerformanceChart } from "./PerformanceChart";
-import { enteredSeries } from "./performance/WealthChart";
-import { weeklyFromCumulative } from "./performance/WeeklyBars";
+import { enteredSeries, weeklyFromCumulative } from "../lib/chart";
 
 type Point = NonNullable<PerformanceResponse["points"]>[number];
 

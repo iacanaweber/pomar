@@ -18,15 +18,17 @@ import { PortfolioVsTarget } from "../components/PortfolioVsTarget";
 import { HojeVsAlvo } from "../components/HojeVsAlvo";
 import { HealthBanner } from "../components/HealthBanner";
 import { PerformanceChart } from "../components/PerformanceChart";
+import { ProjectionView } from "../components/ProjectionView";
 import { buildComparison } from "../lib/comparison";
 import { Icon } from "../components/Icon";
 import { Skeleton } from "../components/Skeleton";
 
-type GroupBy = "target" | "rendimento" | "asset" | "class" | "geography";
+type GroupBy = "target" | "rendimento" | "projecao" | "asset" | "class" | "geography";
 
 const GROUPS: { key: GroupBy; label: string }[] = [
   { key: "target", label: "Atual × alvo" },
   { key: "rendimento", label: "Rendimento" },
+  { key: "projecao", label: "Projeção" },
   { key: "asset", label: "Por ativo" },
   { key: "class", label: "Por classe" },
   { key: "geography", label: "Por geografia" },
@@ -265,7 +267,21 @@ export function PortfolioPage() {
           <p className="muted">Curva de rendimento indisponível.</p>
         ))}
 
-      {by !== "target" && by !== "rendimento" && (
+      {/* O patrimônio de partida é o total desta página; o aporte, o ritmo medido. */}
+      {by === "projecao" &&
+        // Sem esperar a exposição, o total sairia sem a renda fixa das contas e a projeção
+        // pularia de valor ao terminar de carregar.
+        (isLoading || pace.isLoading || exposure.isLoading || fixedIncome.isLoading ? (
+          <Skeleton blocks={["lg"]} label="Carregando a projeção" />
+        ) : (
+          <ProjectionView
+            total={total}
+            pace={pace.data}
+            floor={fixedIncome.data?.floor?.floor_corrected ?? 0}
+          />
+        ))}
+
+      {by !== "target" && by !== "rendimento" && by !== "projecao" && (
         <div className="pf-chart">
           <div className="pf-chart-pie">
             <PieChart slices={slices} active={active} onActive={setActive} ariaLabel={ariaLabel} />

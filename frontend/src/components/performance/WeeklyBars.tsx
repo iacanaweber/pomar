@@ -1,18 +1,9 @@
 import type { PerformanceResponse } from "../../types";
-import { monthTicks, niceTicks, shortWeek } from "../../lib/chart";
+import { monthTicks, niceTicks, shortWeek, weeklyFromCumulative } from "../../lib/chart";
 import { signedPct } from "../../lib/format";
 import { Plot, PointMark } from "../chart/Plot";
 
 type Points = NonNullable<PerformanceResponse["points"]>;
-
-/** O CDI de cada semana, tirado do acumulado: (1+cᵢ)/(1+cᵢ₋₁) − 1. A primeira semana
- *  e as vizinhas de uma lacuna ficam sem valor, em vez de um número inventado. */
-export function weeklyFromCumulative(acumulado: (number | null)[]): (number | null)[] {
-  return acumulado.map((c, i) => {
-    const antes = i > 0 ? acumulado[i - 1] : null;
-    return c == null || antes == null ? null : (1 + c) / (1 + antes) - 1;
-  });
-}
 
 /** Retorno semana a semana: uma barra por semana, com o CDI da semana por cima.
  *

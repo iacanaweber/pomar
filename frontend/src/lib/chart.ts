@@ -94,3 +94,26 @@ export function shortWeek(weekEnd: string): string {
   const [, m, d] = weekEnd.split("-");
   return `${d}/${m}`;
 }
+
+/** O dinheiro que entrou, acumulado semana a semana: parte do patrimônio do início da
+ *  janela e soma o fluxo líquido de cada semana seguinte. É a mesma conta do `invested`
+ *  do servidor (fluxos de `pontos[1:]`, provento como saída), então na ponta o vão até o
+ *  patrimônio é o `market_gain`. Em centavos, para a soma não arrastar resíduo. */
+export function enteredSeries(
+  points: { total_value: number; flow_net?: number | null }[],
+): number[] {
+  let acc = Math.round((points[0]?.total_value ?? 0) * 100);
+  return points.map((p, i) => {
+    if (i > 0) acc += Math.round((p.flow_net ?? 0) * 100);
+    return acc / 100;
+  });
+}
+
+/** O CDI de cada semana, tirado do acumulado: (1+cᵢ)/(1+cᵢ₋₁) − 1. A primeira semana
+ *  e as vizinhas de uma lacuna ficam sem valor, em vez de um número inventado. */
+export function weeklyFromCumulative(acumulado: (number | null)[]): (number | null)[] {
+  return acumulado.map((c, i) => {
+    const antes = i > 0 ? acumulado[i - 1] : null;
+    return c == null || antes == null ? null : (1 + c) / (1 + antes) - 1;
+  });
+}
