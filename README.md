@@ -161,6 +161,10 @@ contando compras e vendas do Ghostfolio e aportes e resgates da renda fixa, com 
 proventos descontados. Um ano inteiro já contém o 13º, as férias e o mês fraco, e a média
 dele é o que entrou no ano ÷ 12. Ao lado vem o **ritmo recente**, a mediana dos três
 últimos meses: o contraponto conservador, que um 13º aportado de uma vez não infla.
+O "mês" do ritmo é o **mês de aporte**, do dia 27 do mês anterior ao dia 26, com o nome do
+mês em que termina (novembro = 27/10 a 26/11): o salário cai na virada, e o aporte dele
+sai ora no dia 28, ora no dia 2. No mês do calendário isso fazia um mês com dois aportes e
+outro com nenhum. O dia de início é a constante `CYCLE_START_DAY` em `services/pace.py`.
 O ritmo tem card próprio, logo abaixo do Hoje vs Alvo (na Carteira e no Plantar): o valor,
 de quais meses ele sai, as barras mês a mês com a média por cima, e o ritmo recente.
 

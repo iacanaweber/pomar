@@ -4,7 +4,20 @@ import { render, screen } from "@testing-library/react";
 import type { ContributionPace } from "../types";
 import { PaceCard } from "./PaceCard";
 
-const mes = (month: string, net: number) => ({ month, net, dividends: 0, gross: net });
+/** Mês de aporte de 27 a 26, com o nome do mês em que termina. */
+const mes = (month: string, net: number) => {
+  const [a, m] = month.split("-").map(Number);
+  const pa = m === 1 ? a - 1 : a;
+  const pm = m === 1 ? 12 : m - 1;
+  return {
+    month,
+    start: `${pa}-${String(pm).padStart(2, "0")}-27`,
+    end: `${month}-26`,
+    net,
+    dividends: 0,
+    gross: net,
+  };
+};
 
 /** Os meses reais de abr a out/2026. */
 const reais: ContributionPace = {
@@ -23,6 +36,8 @@ const reais: ContributionPace = {
   recent_median_months: 3,
   reference: null,
   slow: false,
+  cycle_start_day: 27,
+  in_progress: { month: "2026-11", start: "2026-10-27", end: "2026-11-26" },
   warnings: [],
 } as ContributionPace;
 
@@ -36,14 +51,16 @@ describe("PaceCard", () => {
     );
     expect(
       screen.getByText(/média dos 7 meses completos, abr\/2026 a out\/2026/),
-    ).toHaveTextContent("vira média móvel de 12 meses em abr/2027");
+    ).toHaveTextContent("vira média móvel de 12 meses em 27/03/2027");
     expect(screen.getByText(/Ritmo recente/)).toHaveTextContent("R$ 4.196,93/mês");
     expect(screen.getByText(/mediana dos últimos 3 meses/)).toBeInTheDocument();
   });
 
-  it("a leitura parte do último mês; o mês negativo aparece como negativo", () => {
+  it("a leitura parte do último mês, com as datas dele; o negativo aparece como negativo", () => {
     const { container } = render(<PaceCard ritmo={reais} />);
-    expect(screen.getByText("out/2026")).toBeInTheDocument();
+    expect(screen.getByText("out/2026").parentElement).toHaveTextContent(
+      "out/2026 · 27/09 a 26/10:",
+    );
     expect(container.querySelectorAll("rect.bar-down")).toHaveLength(1);
     expect(container.querySelectorAll("rect.bar-up")).toHaveLength(6);
   });
@@ -56,6 +73,13 @@ describe("PaceCard", () => {
     expect(
       screen.getByText(/média dos últimos 12 meses, nov\/2025 a out\/2026/),
     ).not.toHaveTextContent("vira");
+  });
+
+  it("explica a janela de 27 a 26 e diz qual mês está em andamento", () => {
+    render(<PaceCard ritmo={reais} />);
+    const nota = screen.getByText(/Dinheiro líquido/);
+    expect(nota).toHaveTextContent("Cada mês vai do dia 27 do mês anterior ao dia 26");
+    expect(nota).toHaveTextContent("nov/2026 (27/10 a 26/11) ainda está em andamento");
   });
 
   it("sem ritmo, diz por quê em vez de mostrar zero", () => {

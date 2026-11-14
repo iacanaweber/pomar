@@ -1055,6 +1055,14 @@ export interface components {
        * @default false
        */
       slow: boolean;
+      /**
+       * Cycle Start Day
+       * @description Dia em que começa o mês de aporte (1 = mês do calendário).
+       * @default 1
+       */
+      cycle_start_day: number;
+      /** @description O mês de aporte em andamento, que ainda não entra na conta. */
+      in_progress?: components["schemas"]["PaceWindow"] | null;
       /** Warnings */
       warnings?: string[];
     };
@@ -1713,9 +1721,19 @@ export interface components {
     MonthlyContribution: {
       /**
        * Month
-       * @description Mês 'yyyy-mm' (só meses completos).
+       * @description Mês de aporte 'yyyy-mm' (só completos), com o nome do mês em que termina.
        */
       month: string;
+      /**
+       * Start
+       * @description Primeiro dia do mês de aporte (ISO).
+       */
+      start: string;
+      /**
+       * End
+       * @description Último dia do mês de aporte (ISO).
+       */
+      end: string;
       /**
        * Net
        * @description Dinheiro líquido que entrou (BRL): compras e depósitos, menos vendas, resgates e proventos.
@@ -1732,6 +1750,15 @@ export interface components {
        * @description `net` + proventos: comparável ao aporte habitual.
        */
       gross: number;
+    };
+    /** PaceWindow */
+    PaceWindow: {
+      /** Month */
+      month: string;
+      /** Start */
+      start: string;
+      /** End */
+      end: string;
     };
     /**
      * PerformanceResponse

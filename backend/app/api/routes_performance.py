@@ -13,6 +13,7 @@ from app.models.performance import (
     BenchmarkSeries,
     ContributionPace,
     MonthlyContribution,
+    PaceWindow,
     PerformanceResponse,
     RfEstimate,
     WeeklyPoint,
@@ -242,7 +243,10 @@ async def contribution_pace() -> ContributionPace:
             f"Lançamentos da renda fixa ilegíveis ({exc}). Sem eles não há ritmo de aporte."
         ])
 
-    meses = pace_svc.monthly_contributions(rv + rf, weekly._hoje())
+    hoje = weekly._hoje()
+    meses = pace_svc.monthly_contributions(rv + rf, hoje)
+    corrente = pace_svc.cycle_of(hoje)
+    c_ini, c_fim = pace_svc.cycle_bounds(corrente)
     prefs = await preferences_repo.get(db, get_settings())
     ref, origem = pace_svc.reference(meses, prefs.get("aporte_default"))
     return ContributionPace(
@@ -254,6 +258,10 @@ async def contribution_pace() -> ContributionPace:
         reference=ref,
         reference_source=origem,
         slow=pace_svc.is_slow(meses, ref),
+        cycle_start_day=pace_svc.CYCLE_START_DAY,
+        in_progress=PaceWindow(
+            month=corrente, start=c_ini.isoformat(), end=c_fim.isoformat()
+        ),
     )
 
 

@@ -21,6 +21,11 @@ parado na corretora reduz o `net`, e o ritmo sai menor do que foi. É o lado cer
 `gross` soma o provento de volta. É o que se compara com o aporte habitual que o usuário
 digita no Plantar, que também não desconta provento.
 
+**O "mês" é o mês de APORTE, do dia 27 do mês anterior ao dia 26** (`CYCLE_START_DAY`), com
+o nome do mês em que termina: novembro vai de 27/10 a 26/11. O salário cai na virada do
+mês, e o aporte dele sai ora no dia 28, ora no dia 2. No mês do calendário isso dava um
+mês com dois aportes e outro com nenhum, e a média e a mediana liam ruído como hábito.
+
 **Só meses completos.** O mês corrente ainda está acontecendo, e contá-lo puxaria o ritmo
 para baixo todo começo de mês. Meses anteriores ao primeiro fluxo da carteira também não
 entram: zero ali é "ainda não existia", não "não aportei".
@@ -31,7 +36,7 @@ indicador de meta, que acusava atraso depois de um único mês lento.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from statistics import median
 from typing import Any, Dict, Iterable, List, Optional
 
@@ -42,6 +47,9 @@ REFERENCE_MONTHS = 6
 WINDOW_MONTHS = 12
 # Abaixo desta fração da referência, o mês conta como lento.
 SLOW_FRACTION = 0.75
+# Dia em que começa o mês de aporte (1 = mês do calendário). Até 28, para existir em
+# todo mês.
+CYCLE_START_DAY = 27
 
 
 def _mes(d: date) -> str:
@@ -52,11 +60,33 @@ def _mes_anterior(ano: int, mes: int) -> tuple[int, int]:
     return (ano - 1, 12) if mes == 1 else (ano, mes - 1)
 
 
+def _mes_seguinte(ano: int, mes: int) -> tuple[int, int]:
+    return (ano + 1, 1) if mes == 12 else (ano, mes + 1)
+
+
+def cycle_of(d: date, inicio: int = CYCLE_START_DAY) -> str:
+    """O mês de aporte de uma data, 'yyyy-mm', com o nome do mês em que ele TERMINA: com
+    início no dia 27, 27/10 e 26/11 são ambos de novembro."""
+    if inicio > 1 and d.day >= inicio:
+        return "%04d-%02d" % _mes_seguinte(d.year, d.month)
+    return _mes(d)
+
+
+def cycle_bounds(month: str, inicio: int = CYCLE_START_DAY) -> tuple[date, date]:
+    """Primeiro e último dia do mês de aporte `month`."""
+    ano, mes = (int(x) for x in month.split("-"))
+    if inicio <= 1:
+        pa, pm = _mes_seguinte(ano, mes)
+        return date(ano, mes, 1), date(pa, pm, 1) - timedelta(days=1)
+    pa, pm = _mes_anterior(ano, mes)
+    return date(pa, pm, inicio), date(ano, mes, inicio - 1)
+
+
 def monthly_contributions(
     flows: Iterable[Dict[str, Any]], hoje: date, n: int = WINDOW_MONTHS
 ) -> List[Dict[str, Any]]:
-    """Os últimos `n` meses COMPLETOS, do mais antigo ao mais recente, desde o primeiro
-    fluxo: `[{'month', 'net', 'dividends', 'gross'}]`, em R$."""
+    """Os últimos `n` meses de aporte COMPLETOS, do mais antigo ao mais recente, desde o
+    primeiro fluxo: `[{'month', 'start', 'end', 'net', 'dividends', 'gross'}]`, em R$."""
     por_mes: Dict[str, Dict[str, int]] = {}
     primeiro: Optional[str] = None
     for f in flows:
@@ -65,7 +95,7 @@ def monthly_contributions(
             centavos = round(float(f["amount"]) * 100)
         except (KeyError, TypeError, ValueError):
             continue
-        m = _mes(d)
+        m = cycle_of(d)
         primeiro = m if primeiro is None or m < primeiro else primeiro
         acc = por_mes.setdefault(m, {"net": 0, "dividends": 0})
         acc["net"] += centavos
@@ -75,7 +105,8 @@ def monthly_contributions(
         return []
 
     meses: List[str] = []
-    ano, mes = _mes_anterior(hoje.year, hoje.month)
+    corrente = cycle_of(hoje)
+    ano, mes = _mes_anterior(*(int(x) for x in corrente.split("-")))
     while len(meses) < n:
         m = f"{ano:04d}-{mes:02d}"
         if m < primeiro:
@@ -86,8 +117,11 @@ def monthly_contributions(
     out = []
     for m in reversed(meses):
         acc = por_mes.get(m, {"net": 0, "dividends": 0})
+        inicio, fim = cycle_bounds(m)
         out.append({
             "month": m,
+            "start": inicio.isoformat(),
+            "end": fim.isoformat(),
             "net": acc["net"] / 100,
             "dividends": acc["dividends"] / 100,
             "gross": (acc["net"] + acc["dividends"]) / 100,

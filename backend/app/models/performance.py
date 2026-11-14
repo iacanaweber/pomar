@@ -103,13 +103,24 @@ class PerformanceResponse(BaseModel):
 
 
 class MonthlyContribution(BaseModel):
-    month: str = Field(..., description="Mês 'yyyy-mm' (só meses completos).")
+    month: str = Field(
+        ..., description="Mês de aporte 'yyyy-mm' (só completos), com o nome do mês em que "
+        "termina."
+    )
+    start: str = Field(..., description="Primeiro dia do mês de aporte (ISO).")
+    end: str = Field(..., description="Último dia do mês de aporte (ISO).")
     net: float = Field(
         ..., description="Dinheiro líquido que entrou (BRL): compras e depósitos, menos "
         "vendas, resgates e proventos."
     )
     dividends: float = Field(0.0, description="Proventos recebidos no mês (BRL).")
     gross: float = Field(..., description="`net` + proventos: comparável ao aporte habitual.")
+
+
+class PaceWindow(BaseModel):
+    month: str
+    start: str
+    end: str
 
 
 class ContributionPace(BaseModel):
@@ -134,5 +145,11 @@ class ContributionPace(BaseModel):
     )
     slow: bool = Field(
         False, description="Os dois últimos meses completos abaixo de 75% do habitual."
+    )
+    cycle_start_day: int = Field(
+        1, description="Dia em que começa o mês de aporte (1 = mês do calendário)."
+    )
+    in_progress: Optional[PaceWindow] = Field(
+        None, description="O mês de aporte em andamento, que ainda não entra na conta."
     )
     warnings: List[str] = Field(default_factory=list)
