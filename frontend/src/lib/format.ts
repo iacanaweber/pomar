@@ -28,7 +28,11 @@ export function signedMoney(value: number, currency = "BRL"): string {
 export function moneyCompact(value: number): string {
   const sinal = value < 0 ? "−" : "";
   const v = Math.abs(value);
-  const corta = (n: number, digits: number) => num(n, digits).replace(/,?0+$/, "");
+  // Só zero DEPOIS da vírgula é à toa: "2,50" vira "2,5", mas "50" continua "50".
+  const corta = (n: number, digits: number) => {
+    const t = num(n, digits);
+    return t.includes(",") ? t.replace(/0+$/, "").replace(/,$/, "") : t;
+  };
   let corpo: string;
   if (v >= 1_000_000) corpo = `${corta(v / 1_000_000, 2)}\u00a0mi`;
   else if (v >= 1_000) corpo = `${corta(v / 1_000, v < 10_000 ? 1 : 0)}\u00a0mil`;

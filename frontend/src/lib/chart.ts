@@ -88,3 +88,9 @@ export function nearestIndex(px: number, n: number, x0: number, x1: number): num
   const t = (px - x0) / (x1 - x0);
   return Math.min(n - 1, Math.max(0, Math.round(t * (n - 1))));
 }
+
+/** Domingo de fechamento ISO -> "dd/mm", o rótulo curto de semana. */
+export function shortWeek(weekEnd: string): string {
+  const [, m, d] = weekEnd.split("-");
+  return `${d}/${m}`;
+}

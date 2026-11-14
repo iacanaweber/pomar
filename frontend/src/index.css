@@ -2877,6 +2877,45 @@ select {
   stroke-width: 1.5;
 }
 
+/* Os cards do Rendimento empilhados: curva, patrimônio, semana a semana. */
+.perf-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.perf h3 {
+  margin: 0;
+}
+
+/* Patrimônio × dinheiro que entrou. O vão é a informação; as linhas só o delimitam. */
+.wealth-value {
+  fill: none;
+  stroke: var(--perf-hero);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.wealth-entered {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+  stroke-linejoin: round;
+}
+.wealth-gain {
+  fill: color-mix(in oklab, var(--perf-hero) 20%, transparent);
+}
+.wealth-loss {
+  fill: color-mix(in oklab, var(--danger) 22%, transparent);
+}
+/* Amostra do traço tracejado na leitura, no lugar do quadrado de cor. */
+.wealth-key {
+  width: 14px;
+  height: 0;
+  border-top: 2px dashed var(--muted);
+  flex-shrink: 0;
+}
+
 .perf-readout {
   font-size: var(--fs-13);
   margin: 0;

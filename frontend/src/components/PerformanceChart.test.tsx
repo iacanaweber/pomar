@@ -1,0 +1,97 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+
+import type { PerformanceResponse } from "../types";
+import { PerformanceChart } from "./PerformanceChart";
+import { enteredSeries } from "./performance/WealthChart";
+
+type Point = NonNullable<PerformanceResponse["points"]>[number];
+
+/** Série semanal sintética: aporte de 1.000 por semana e o mercado somando 1%. */
+function serie(n: number): PerformanceResponse {
+  const points: Point[] = [];
+  let valor = 10_000;
+  let acc = 0;
+  for (let i = 0; i < n; i++) {
+    const fluxo = i === 0 ? 0 : 1_000;
+    const r = i === 0 ? null : 0.01;
+    if (i > 0) {
+      valor = valor * 1.01 + fluxo;
+      acc = (1 + acc) * 1.01 - 1;
+    }
+    const d = new Date(Date.UTC(2026, 7, 23 + 7 * i)).toISOString().slice(0, 10);
+    points.push({
+      week_of: `2026-W${34 + i}`,
+      week_end: d,
+      captured_at: `${d}T03:00:00Z`,
+      late: false,
+      total_value: Math.round(valor * 100) / 100,
+      flow_net: fluxo,
+      twr_period: r,
+      twr_cumulative: i === 0 ? 0 : acc,
+      rf_estimates: [],
+    });
+  }
+  const inicio = points[0].total_value;
+  const fim = points[n - 1].total_value;
+  const investido = 1_000 * (n - 1);
+  return {
+    points,
+    benchmarks: [
+      {
+        code: "CDI",
+        label: "CDI",
+        source: "BCB",
+        values: points.map((_, i) => 1.0025 ** i - 1),
+      },
+    ],
+    composite_weights: {},
+    twr: acc,
+    current_value: fim,
+    start_value: inicio,
+    invested: investido,
+    market_gain: Math.round((fim - inicio - investido) * 100) / 100,
+    dividends: 0,
+    xirr_ambiguous: false,
+    currency: "BRL",
+    days: 7 * (n - 1),
+    window: "all",
+    gaps: [],
+    warnings: [],
+  } as PerformanceResponse;
+}
+
+describe("enteredSeries", () => {
+  it("parte do patrimônio inicial e fecha no vão do market_gain", () => {
+    const d = serie(6);
+    const entrou = enteredSeries(d.points!);
+    expect(entrou[0]).toBe(d.start_value);
+    const ultimo = entrou[entrou.length - 1];
+    expect(ultimo).toBeCloseTo(d.start_value! + d.invested!, 2);
+    expect(d.current_value - ultimo).toBeCloseTo(d.market_gain!, 2);
+  });
+
+  it("provento é saída: o fluxo negativo da semana desce a linha do que entrou", () => {
+    const d = serie(3);
+    d.points![2].flow_net = -50;
+    expect(enteredSeries(d.points!)[2]).toBe(d.points![0].total_value + 1_000 - 50);
+  });
+});
+
+describe("PerformanceChart", () => {
+  it("com quatro pontos ou mais, desenha a curva e o patrimônio", () => {
+    render(<PerformanceChart data={serie(6)} window="all" onWindow={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Curva de rendimento" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Patrimônio e dinheiro que entrou" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("img").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("com menos de quatro pontos, nenhuma linha: só a tabela e a frase", () => {
+    render(<PerformanceChart data={serie(3)} window="all" onWindow={() => {}} />);
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText(/No período o patrimônio variou/)).toBeInTheDocument();
+  });
+});

@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import type { PerformanceResponse } from "../types";
-import { declutter, monthTicks, niceTicks } from "../lib/chart";
+import { declutter, monthTicks, niceTicks, shortWeek } from "../lib/chart";
 import { duracao, money, pct, signedMoney, signedPct } from "../lib/format";
 import { Plot, PointMark } from "./chart/Plot";
+import { WealthChart } from "./performance/WealthChart";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -53,11 +54,6 @@ function linePath(
   });
   return d.trim();
 }
-
-const shortWeek = (weekEnd: string) => {
-  const [, m, d] = weekEnd.split("-");
-  return `${d}/${m}`;
-};
 
 interface Serie {
   code: string;
@@ -155,261 +151,271 @@ export function PerformanceChart({
   const ativo = hover ?? points.length - 1;
 
   return (
-    <section className="card perf">
-      <div className="perf-head">
-        <h3>Curva de rendimento</h3>
-        <div className="seg perf-window" aria-label="Janela">
-          {WINDOWS.map((w) => (
-            <button
-              key={w.key}
-              aria-pressed={window_ === w.key}
-              className={`seg-btn ${window_ === w.key ? "seg-on" : ""}`}
-              onClick={() => onWindow(w.key)}
-            >
-              {w.label}
-            </button>
-          ))}
+    <div className="perf-stack">
+      <section className="card perf">
+        <div className="perf-head">
+          <h3>Curva de rendimento</h3>
+          <div className="seg perf-window" aria-label="Janela">
+            {WINDOWS.map((w) => (
+              <button
+                key={w.key}
+                aria-pressed={window_ === w.key}
+                className={`seg-btn ${window_ === w.key ? "seg-on" : ""}`}
+                onClick={() => onWindow(w.key)}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* Os dois números respondem perguntas diferentes e por isso ficam lado a lado, com
+        {/* Os dois números respondem perguntas diferentes e por isso ficam lado a lado, com
           rótulo curto e distinto — não são duas versões do mesmo.
 
           Abaixo de um ano nenhum dos dois é anualizado: o servidor manda `null` nos campos
           anuais e a tela diz o período. "+6% em 7 semanas" é o que aconteceu; "+57% a.a."
           era uma extrapolação com cara de projeção. */}
-      <div className="perf-stats">
-        <div className="perf-stat">
-          <Tooltip metricKey="twr">
-            <span className="muted">TWR</span>
-          </Tooltip>
-          <strong className={(data.twr ?? 0) >= 0 ? "perf-up" : "perf-down"}>
-            {signedPct(data.twr)}
-          </strong>
-          <span className="muted">
-            {data.twr_annualized != null
-              ? `${signedPct(data.twr_annualized)} a.a.`
-              : `em ${duracao(data.days ?? 0)}`}
-          </span>
-        </div>
-        <div className="perf-stat">
-          <Tooltip metricKey="xirr">
-            <span className="muted">Seu dinheiro rendeu</span>
-          </Tooltip>
-          <strong className={(rendeu ?? 0) >= 0 ? "perf-up" : "perf-down"}>
-            {signedPct(rendeu)}
-          </strong>
-          <span className="muted">
-            {rendeu == null
-              ? "não se compara a índice"
-              : data.xirr != null
-                ? "ao ano · não se compara a índice"
-                : `em ${duracao(data.days ?? 0)} · não se compara a índice`}
-          </span>
-          {data.xirr_ambiguous && (
-            <span className="muted">Mais de uma taxa fecha estes fluxos; mostramos a menor.</span>
-          )}
-        </div>
-        <div className="perf-stat">
-          <span className="muted">Patrimônio</span>
-          <strong>{money(data.current_value)}</strong>
-        </div>
-      </div>
-
-      {/* Numa carteira que recebe aporte todo mês o patrimônio cresce com a bolsa parada.
-          Esta frase diz quanto do crescimento foi dinheiro novo e quanto foi a carteira. */}
-      {points.length > 1 && (
-        <div className="perf-decomp">
-          <p className="flush">
-            <Tooltip metricKey="market_gain">
-              <span>No período o patrimônio variou</span>
-            </Tooltip>{" "}
-            <strong>{signedMoney(data.current_value - (data.start_value ?? 0))}</strong>:{" "}
-            <strong>{signedMoney(data.invested ?? 0)}</strong> de dinheiro que entrou e{" "}
-            <strong className={(data.market_gain ?? 0) >= 0 ? "perf-up" : "perf-down"}>
-              {signedMoney(data.market_gain ?? 0)}
-            </strong>{" "}
-            do mercado.
-          </p>
-          <p className="muted fine-print flush">
-            Entrou: compras e depósitos, menos vendas e resgates
-            {(data.dividends ?? 0) > 0 &&
-              `, menos ${money(data.dividends ?? 0)} de proventos recebidos`}
-            . O mercado inclui {(data.dividends ?? 0) > 0 ? "esses proventos e " : ""}o rendimento
-            da renda fixa.
-            {estimadoNoFim != null &&
-              ` Inclui ${money(estimadoNoFim)} de rendimento estimado da RF na última semana.`}
-          </p>
-        </div>
-      )}
-
-      {poucosPontos ? (
-        <PerformanceTable data={data} series={series} />
-      ) : (
-        <>
-          <Plot
-            n={points.length}
-            yTicks={yTicks}
-            yFormat={yFormat}
-            xTicks={(w) =>
-              monthTicks(
-                points.map((p) => p.week_end),
-                Math.max(2, Math.floor(w / 46)),
-              )
-            }
-            marginRight={50}
-            active={hover}
-            onActive={setHover}
-            ariaLabel={`Retorno acumulado: sua carteira ${signedPct(data.twr)} em ${points.length} semanas`}
-          >
-            {({ x, y, right, top, bottom }) => {
-              // Rótulo direto na ponta: identidade sem depender de cor nem de hover. Duas
-              // séries que terminam juntas não podem escrever uma por cima da outra.
-              const pontas = series.map((s) => [...s.values].reverse().find((v) => v != null));
-              const ys = declutter(
-                pontas.map((v) => (v == null ? bottom : y(v))),
-                13,
-                top + 4,
-                bottom,
-              );
-              return (
-                <>
-                  {series.map((s) => (
-                    <path
-                      key={s.code}
-                      d={linePath(s.values, x, y)}
-                      fill="none"
-                      stroke={s.color}
-                      strokeWidth={s.hero ? 3 : 2}
-                      strokeDasharray={s.dash === "0" ? undefined : s.dash}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  ))}
-                  {points.map((p, i) =>
-                    p.twr_cumulative != null ? (
-                      <PointMark
-                        key={p.week_of}
-                        cx={x(i)}
-                        cy={y(p.twr_cumulative)}
-                        late={p.late}
-                        estimated={p.rf_estimated != null}
-                      />
-                    ) : null,
-                  )}
-                  {series.map((s, k) =>
-                    pontas[k] == null ? null : (
-                      <text
-                        key={s.code}
-                        x={right + 6}
-                        y={ys[k] + 4}
-                        className={`perf-label ${s.hero ? "perf-label-hero" : ""}`}
-                      >
-                        {signedPct(pontas[k])}
-                      </text>
-                    ),
-                  )}
-                  {hover != null &&
-                    series.map((s) => {
-                      const v = s.values[hover];
-                      return v == null ? null : (
-                        <circle
-                          key={s.code}
-                          cx={x(hover)}
-                          cy={y(v)}
-                          r={s.hero ? 4.5 : 3.5}
-                          fill={s.color}
-                          className="chart-dot"
-                        />
-                      );
-                    })}
-                </>
-              );
-            }}
-          </Plot>
-
-          <p className="perf-readout">
-            {/* Num span só: solto no flex, o ":" virava item próprio, longe da data. */}
-            <span>
-              Semana de <strong>{shortWeek(points[ativo].week_end)}</strong>:
+        <div className="perf-stats">
+          <div className="perf-stat">
+            <Tooltip metricKey="twr">
+              <span className="muted">TWR</span>
+            </Tooltip>
+            <strong className={(data.twr ?? 0) >= 0 ? "perf-up" : "perf-down"}>
+              {signedPct(data.twr)}
+            </strong>
+            <span className="muted">
+              {data.twr_annualized != null
+                ? `${signedPct(data.twr_annualized)} a.a.`
+                : `em ${duracao(data.days ?? 0)}`}
             </span>
-            {series.map((s) => (
-              <span key={s.code} className="perf-readout-item">
-                <span className="perf-swatch" style={{ background: s.color }} aria-hidden="true" />
-                {s.label} {signedPct(s.values[ativo])}
+          </div>
+          <div className="perf-stat">
+            <Tooltip metricKey="xirr">
+              <span className="muted">Seu dinheiro rendeu</span>
+            </Tooltip>
+            <strong className={(rendeu ?? 0) >= 0 ? "perf-up" : "perf-down"}>
+              {signedPct(rendeu)}
+            </strong>
+            <span className="muted">
+              {rendeu == null
+                ? "não se compara a índice"
+                : data.xirr != null
+                  ? "ao ano · não se compara a índice"
+                  : `em ${duracao(data.days ?? 0)} · não se compara a índice`}
+            </span>
+            {data.xirr_ambiguous && (
+              <span className="muted">Mais de uma taxa fecha estes fluxos; mostramos a menor.</span>
+            )}
+          </div>
+          <div className="perf-stat">
+            <span className="muted">Patrimônio</span>
+            <strong>{money(data.current_value)}</strong>
+          </div>
+        </div>
+
+        {poucosPontos ? (
+          <PerformanceTable data={data} series={series} />
+        ) : (
+          <>
+            <Plot
+              n={points.length}
+              yTicks={yTicks}
+              yFormat={yFormat}
+              xTicks={(w) =>
+                monthTicks(
+                  points.map((p) => p.week_end),
+                  Math.max(2, Math.floor(w / 46)),
+                )
+              }
+              marginRight={50}
+              active={hover}
+              onActive={setHover}
+              ariaLabel={`Retorno acumulado: sua carteira ${signedPct(data.twr)} em ${points.length} semanas`}
+            >
+              {({ x, y, right, top, bottom }) => {
+                // Rótulo direto na ponta: identidade sem depender de cor nem de hover. Duas
+                // séries que terminam juntas não podem escrever uma por cima da outra.
+                const pontas = series.map((s) => [...s.values].reverse().find((v) => v != null));
+                const ys = declutter(
+                  pontas.map((v) => (v == null ? bottom : y(v))),
+                  13,
+                  top + 4,
+                  bottom,
+                );
+                return (
+                  <>
+                    {series.map((s) => (
+                      <path
+                        key={s.code}
+                        d={linePath(s.values, x, y)}
+                        fill="none"
+                        stroke={s.color}
+                        strokeWidth={s.hero ? 3 : 2}
+                        strokeDasharray={s.dash === "0" ? undefined : s.dash}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    ))}
+                    {points.map((p, i) =>
+                      p.twr_cumulative != null ? (
+                        <PointMark
+                          key={p.week_of}
+                          cx={x(i)}
+                          cy={y(p.twr_cumulative)}
+                          late={p.late}
+                          estimated={p.rf_estimated != null}
+                        />
+                      ) : null,
+                    )}
+                    {series.map((s, k) =>
+                      pontas[k] == null ? null : (
+                        <text
+                          key={s.code}
+                          x={right + 6}
+                          y={ys[k] + 4}
+                          className={`perf-label ${s.hero ? "perf-label-hero" : ""}`}
+                        >
+                          {signedPct(pontas[k])}
+                        </text>
+                      ),
+                    )}
+                    {hover != null &&
+                      series.map((s) => {
+                        const v = s.values[hover];
+                        return v == null ? null : (
+                          <circle
+                            key={s.code}
+                            cx={x(hover)}
+                            cy={y(v)}
+                            r={s.hero ? 4.5 : 3.5}
+                            fill={s.color}
+                            className="chart-dot"
+                          />
+                        );
+                      })}
+                  </>
+                );
+              }}
+            </Plot>
+
+            <p className="perf-readout">
+              {/* Num span só: solto no flex, o ":" virava item próprio, longe da data. */}
+              <span>
+                Semana de <strong>{shortWeek(points[ativo].week_end)}</strong>:
               </span>
-            ))}
-          </p>
-        </>
-      )}
+              {series.map((s) => (
+                <span key={s.code} className="perf-readout-item">
+                  <span
+                    className="perf-swatch"
+                    style={{ background: s.color }}
+                    aria-hidden="true"
+                  />
+                  {s.label} {signedPct(s.values[ativo])}
+                </span>
+              ))}
+            </p>
+          </>
+        )}
 
-      <ul className="perf-legend">
-        <li className="perf-legend-item perf-legend-hero">
-          <span
-            className="perf-swatch"
-            style={{ background: "var(--perf-hero)" }}
-            aria-hidden="true"
-          />
-          <span>Sua carteira (TWR)</span>
-        </li>
-        {disponiveis.map((b) => {
-          const ligada = on.includes(b.code);
-          const slot = series.findIndex((s) => s.code === b.code);
-          const cheio = !ligada && on.length >= MAX_SERIES;
-          return (
-            <li key={b.code}>
-              <button
-                type="button"
-                className={`perf-legend-item ${ligada ? "perf-on" : ""}`}
-                aria-pressed={ligada}
-                disabled={cheio}
-                title={cheio ? `Máximo de ${MAX_SERIES} comparações` : b.source}
-                onClick={() => toggle(b.code)}
-              >
-                <span
-                  className="perf-swatch"
-                  style={{ background: ligada && slot > 0 ? series[slot].color : "var(--muted)" }}
-                  aria-hidden="true"
-                />
-                <span>{b.label}</span>
-                {b.proxy && <span className="muted perf-proxy">via {b.proxy}</span>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+        <ul className="perf-legend">
+          <li className="perf-legend-item perf-legend-hero">
+            <span
+              className="perf-swatch"
+              style={{ background: "var(--perf-hero)" }}
+              aria-hidden="true"
+            />
+            <span>Sua carteira (TWR)</span>
+          </li>
+          {disponiveis.map((b) => {
+            const ligada = on.includes(b.code);
+            const slot = series.findIndex((s) => s.code === b.code);
+            const cheio = !ligada && on.length >= MAX_SERIES;
+            return (
+              <li key={b.code}>
+                <button
+                  type="button"
+                  className={`perf-legend-item ${ligada ? "perf-on" : ""}`}
+                  aria-pressed={ligada}
+                  disabled={cheio}
+                  title={cheio ? `Máximo de ${MAX_SERIES} comparações` : b.source}
+                  onClick={() => toggle(b.code)}
+                >
+                  <span
+                    className="perf-swatch"
+                    style={{ background: ligada && slot > 0 ? series[slot].color : "var(--muted)" }}
+                    aria-hidden="true"
+                  />
+                  <span>{b.label}</span>
+                  {b.proxy && <span className="muted perf-proxy">via {b.proxy}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
 
-      {/* Os retângulos de hover do SVG deixaram de ser paradas de tabulação: eram uma
+        {/* Os retângulos de hover do SVG deixaram de ser paradas de tabulação: eram uma
           POR SEMANA de histórico, anunciadas como botão, e nenhuma fazia nada ao ser
           acionada. Os números seguem alcançáveis pelo teclado — aqui, na tabela que já
           existia para o caso de poucos pontos. */}
-      {!poucosPontos && (
-        <>
-          <button
-            type="button"
-            className="link-button"
-            aria-expanded={tabela}
-            onClick={() => setTabela((v) => !v)}
-          >
-            <Icon name="chevron" size={16} /> {tabela ? "Ocultar os números" : "Ver os números"}
-          </button>
-          {tabela && <PerformanceTable data={data} series={series} />}
-        </>
-      )}
+        {!poucosPontos && (
+          <>
+            <button
+              type="button"
+              className="link-button"
+              aria-expanded={tabela}
+              onClick={() => setTabela((v) => !v)}
+            >
+              <Icon name="chevron" size={16} /> {tabela ? "Ocultar os números" : "Ver os números"}
+            </button>
+            {tabela && <PerformanceTable data={data} series={series} />}
+          </>
+        )}
 
-      {notaEstimada && <p className="muted perf-note">{notaEstimada}</p>}
+        {notaEstimada && <p className="muted perf-note">{notaEstimada}</p>}
 
-      <p className="muted perf-note">
-        Séries partem de zero no início da janela.
-        {series.some((s) => s.proxy) && " “via”: proxy por ETF, com taxa e desvio."}
-      </p>
-
-      {(data.warnings ?? []).map((w, i) => (
-        <p className="muted perf-note" key={i}>
-          {w}
+        <p className="muted perf-note">
+          Séries partem de zero no início da janela.
+          {series.some((s) => s.proxy) && " “via”: proxy por ETF, com taxa e desvio."}
         </p>
-      ))}
-    </section>
+
+        {(data.warnings ?? []).map((w, i) => (
+          <p className="muted perf-note" key={i}>
+            {w}
+          </p>
+        ))}
+      </section>
+
+      {points.length > 1 && (
+        <section className="card perf">
+          <h3>Patrimônio e dinheiro que entrou</h3>
+          {/* Numa carteira que recebe aporte todo mês o patrimônio cresce com a bolsa parada.
+          Esta frase diz quanto do crescimento foi dinheiro novo e quanto foi a carteira. */}
+          <div className="perf-decomp">
+            <p className="flush">
+              <Tooltip metricKey="market_gain">
+                <span>No período o patrimônio variou</span>
+              </Tooltip>{" "}
+              <strong>{signedMoney(data.current_value - (data.start_value ?? 0))}</strong>:{" "}
+              <strong>{signedMoney(data.invested ?? 0)}</strong> de dinheiro que entrou e{" "}
+              <strong className={(data.market_gain ?? 0) >= 0 ? "perf-up" : "perf-down"}>
+                {signedMoney(data.market_gain ?? 0)}
+              </strong>{" "}
+              do mercado.
+            </p>
+            <p className="muted fine-print flush">
+              Entrou: compras e depósitos, menos vendas e resgates
+              {(data.dividends ?? 0) > 0 &&
+                `, menos ${money(data.dividends ?? 0)} de proventos recebidos`}
+              . O mercado inclui {(data.dividends ?? 0) > 0 ? "esses proventos e " : ""}o rendimento
+              da renda fixa.
+              {estimadoNoFim != null &&
+                ` Inclui ${money(estimadoNoFim)} de rendimento estimado da RF na última semana.`}
+            </p>
+          </div>
+          {!poucosPontos && <WealthChart points={points} active={hover} onActive={setHover} />}
+        </section>
+      )}
+    </div>
   );
 }
 

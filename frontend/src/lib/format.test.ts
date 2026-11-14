@@ -148,6 +148,11 @@ describe("moneyCompact", () => {
     expect(moneyCompact(2_707_640)).toBe("R$\u00a02,71\u00a0mi");
     expect(moneyCompact(3_000_000)).toBe("R$\u00a03\u00a0mi");
     expect(moneyCompact(0)).toBe("R$\u00a00");
+    // O zero das dezenas não é zero à toa: R$ 50 mil não pode virar "R$ 5 mil".
+    expect(moneyCompact(50_000)).toBe("R$\u00a050\u00a0mil");
+    expect(moneyCompact(100_000)).toBe("R$\u00a0100\u00a0mil");
+    expect(moneyCompact(10_000_000)).toBe("R$\u00a010\u00a0mi");
+    expect(moneyCompact(2_500_000)).toBe("R$\u00a02,5\u00a0mi");
     expect(moneyCompact(-1_200)).toBe("−R$\u00a01,2\u00a0mil");
   });
 });
