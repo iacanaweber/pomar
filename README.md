@@ -155,10 +155,12 @@ patrimônio final é `max(capital da classe ÷ peso)`, com o déficit do piso so
 fixa. O total é calculado sobre o capital que segue o alvo: o legado fica de lado e é
 informado.
 
-O prazo usa o **ritmo de aporte** real: a mediana do dinheiro líquido que entrou nos três
-últimos meses completos, contando compras e vendas do Ghostfolio e aportes e resgates da
-renda fixa, com os proventos descontados. A mediana impede que um 13º aportado de uma vez
-encurte o prazo por três meses. Quando o piso tem teto por aporte, o prazo é o maior entre
+O prazo usa o **ritmo de aporte** real: a média do dinheiro líquido que entrou nos últimos
+12 meses completos (ou nos que existirem, enquanto a carteira tem menos de um ano),
+contando compras e vendas do Ghostfolio e aportes e resgates da renda fixa, com os
+proventos descontados. Um ano inteiro já contém o 13º, as férias e o mês fraco, e a média
+dele é o que entrou no ano ÷ 12. Ao lado vem o **ritmo recente**, a mediana dos três
+últimos meses: o contraponto conservador, que um 13º aportado de uma vez não infla. Quando o piso tem teto por aporte, o prazo é o maior entre
 o do total e o do piso no ritmo dele. Tudo a preço constante, sem projeção de
 rentabilidade. "Ritmo abaixo do habitual" só aparece com dois meses lentos seguidos.
 
@@ -267,8 +269,9 @@ nominal de 30 anos parece riqueza e não é.
 - **Taxas fixas e baixas: 2%, 3,5% e 5% ao ano reais.** Nunca o rendimento realizado da
   carteira: semanas de série não dizem nada sobre décadas, e projeção otimista é o erro que
   só aparece tarde. A faixa entre 2% e 5% fica desenhada; o cenário escolhido, em destaque.
-- **O aporte parte do ritmo medido** (a mediana do dinheiro líquido dos últimos três meses,
-  a mesma do "Quanto falta, em tempo"); sem ritmo, do aporte habitual. Ele pode ser trocado
+- **O aporte parte do ritmo medido** (a média do dinheiro líquido dos últimos 12 meses, a
+  mesma do "Quanto falta, em tempo"), com o ritmo recente a um toque; sem ritmo, do aporte
+  habitual. Ele pode ser trocado
   na tela para ver o "e se", sem salvar nada.
 - **Renda/mês** é 3,5% ao ano do patrimônio projetado, **sem o piso da reserva** (dinheiro
   de emergência não paga aposentadoria), antes de IR. Retirar de 3% a 4% é convenção

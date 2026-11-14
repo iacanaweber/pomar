@@ -38,17 +38,36 @@ def test_meses_antes_do_primeiro_fluxo_nao_viram_zero():
     assert s[-1]["net"] == 0.0  # outubro existiu e não teve aporte
 
 
-def test_janela_de_seis_meses():
-    fluxos = [_f(f"2026-{m:02d}-05", 1_000.0) for m in range(1, 11)]
+def test_janela_de_doze_meses():
+    """Catorze meses de fluxo: os dois mais antigos ficam fora da janela e da média."""
+    fluxos = [_f(f"2025-{m:02d}-05", 99_000.0) for m in (9, 10)]
+    fluxos += [_f(f"{a}-{m:02d}-05", 1_000.0)
+               for a, ms in ((2025, range(11, 13)), (2026, range(1, 11))) for m in ms]
     s = pace.monthly_contributions(fluxos, HOJE)
-    assert [m["month"] for m in s] == [f"2026-{m:02d}" for m in range(5, 11)]
+    assert len(s) == 12
+    assert s[0]["month"] == "2025-11" and s[-1]["month"] == "2026-10"
+    assert pace.pace(s) == 1_000.0
 
 
-def test_ritmo_e_a_mediana_dos_tres_ultimos():
-    """Um 13º aportado de uma vez não encurta o prazo por três meses."""
-    s = [{"month": m, "net": v, "dividends": 0, "gross": v}
-         for m, v in (("2026-08", 2_000.0), ("2026-09", 9_000.0), ("2026-10", 2_100.0))]
-    assert pace.pace(s) == 2_100.0
+def _meses(*nets):
+    return [{"month": f"2026-{i + 1:02d}", "net": v, "dividends": 0, "gross": v}
+            for i, v in enumerate(nets)]
+
+
+def test_ritmo_e_a_media_dos_meses_que_existem():
+    """Menos de um ano de carteira: a média dos meses completos que há, em centavos."""
+    s = _meses(2_000.0, 9_000.0, 2_100.0)
+    assert pace.pace(s) == pytest.approx(4_366.67, abs=1e-9)
+    # os meses reais de abr a out/2026: um agosto de venda líquida não derruba o ano
+    reais = _meses(1_266.62, 9_993.85, 8_838.67, 9_026.03, -255.39, 9_778.99, 4_196.93)
+    assert pace.pace(reais) == 6_120.81
+
+
+def test_ritmo_recente_e_a_mediana_dos_tres_ultimos():
+    """Um 13º aportado de uma vez não infla o ritmo recente."""
+    s = _meses(5_000.0, 2_000.0, 9_000.0, 2_100.0)
+    assert pace.recent_median(s) == 2_100.0
+    assert pace.recent_median(_meses(-500.0)) is None
 
 
 def test_sem_dinheiro_entrando_nao_ha_ritmo():
@@ -62,6 +81,12 @@ def test_referencia_declarada_vence_a_mediana():
     assert pace.reference(s, 2_000.0) == (2_000.0, "aporte_default")
     assert pace.reference(s, None) == (1_000.0, "median")
     assert pace.reference([], None) == (None, None)
+
+
+def test_referencia_olha_so_os_seis_ultimos():
+    """A janela exibida cresceu para doze; o "habitual" continua sendo o de seis meses."""
+    s = _meses(*([10_000.0] * 6 + [1_000.0] * 6))
+    assert pace.reference(s, None) == (1_000.0, "median")
 
 
 def _serie(*brutos):

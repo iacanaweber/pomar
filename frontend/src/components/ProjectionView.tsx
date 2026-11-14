@@ -119,9 +119,11 @@ export function ProjectionView({
         </label>
         <p className="muted fine-print flush">
           {padrao.source === "ritmo" &&
-            `Seu ritmo: ${money(padrao.amount)}/mês, mediana do dinheiro líquido dos últimos ${
-              pace?.pace_months ?? 3
-            } meses.`}
+            `Seu ritmo: ${money(padrao.amount)}/mês, média do dinheiro líquido ${
+              (pace?.pace_months ?? 0) === 1
+                ? "do último mês"
+                : `dos últimos ${pace?.pace_months ?? 12} meses`
+            }.`}
           {padrao.source === "habitual" &&
             `Sem ritmo medido nos últimos meses; partindo do aporte habitual, ${money(
               padrao.amount,

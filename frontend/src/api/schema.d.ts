@@ -1010,23 +1010,35 @@ export interface components {
     };
     /**
      * ContributionPace
-     * @description Ritmo de aporte. Base do "≈ N meses para chegar ao alvo", medido do lado
-     *     conservador: mediana do dinheiro LÍQUIDO dos últimos meses completos.
+     * @description Ritmo de aporte. Base do "≈ N meses para chegar ao alvo" e do aporte de partida da
+     *     Projeção: a média do dinheiro LÍQUIDO dos últimos 12 meses completos, com a mediana
+     *     dos três últimos ao lado como ritmo recente.
      */
     ContributionPace: {
       /** Months */
       months?: components["schemas"]["MonthlyContribution"][];
       /**
        * Pace
-       * @description Mediana mensal de `net` nos últimos 3 meses completos (BRL). None sem dado ou sem dinheiro entrando.
+       * @description Média mensal de `net` nos últimos 12 meses completos, ou nos que existirem (BRL). None sem dado ou sem dinheiro entrando.
        */
       pace?: number | null;
       /**
        * Pace Months
-       * @description Quantos meses entraram na mediana.
+       * @description Quantos meses entraram na média.
        * @default 0
        */
       pace_months: number;
+      /**
+       * Recent Median
+       * @description Mediana mensal de `net` nos últimos 3 meses completos (BRL): o ritmo recente. None sem dado ou sem dinheiro entrando.
+       */
+      recent_median?: number | null;
+      /**
+       * Recent Median Months
+       * @description Quantos meses entraram na mediana.
+       * @default 0
+       */
+      recent_median_months: number;
       /**
        * Reference
        * @description Aporte habitual (BRL).

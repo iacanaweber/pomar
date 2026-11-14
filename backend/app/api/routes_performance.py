@@ -243,23 +243,17 @@ async def contribution_pace() -> ContributionPace:
         ])
 
     meses = pace_svc.monthly_contributions(rv + rf, weekly._hoje())
-    ultimos = meses[-pace_svc.PACE_MONTHS:]
     prefs = await preferences_repo.get(db, get_settings())
     ref, origem = pace_svc.reference(meses, prefs.get("aporte_default"))
-    avisos: List[str] = []
-    if 0 < len(ultimos) < pace_svc.PACE_MONTHS:
-        avisos.append(
-            f"Ritmo medido em {len(ultimos)} mês{'es' if len(ultimos) > 1 else ''} completo"
-            f"{'s' if len(ultimos) > 1 else ''}: a carteira é mais nova que a janela de três."
-        )
     return ContributionPace(
         months=[MonthlyContribution(**m) for m in meses],
         pace=pace_svc.pace(meses),
-        pace_months=len(ultimos),
+        pace_months=len(meses[-pace_svc.PACE_MONTHS:]),
+        recent_median=pace_svc.recent_median(meses),
+        recent_median_months=len(meses[-pace_svc.RECENT_MONTHS:]),
         reference=ref,
         reference_source=origem,
         slow=pace_svc.is_slow(meses, ref),
-        warnings=avisos,
     )
 
 

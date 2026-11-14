@@ -113,15 +113,21 @@ class MonthlyContribution(BaseModel):
 
 
 class ContributionPace(BaseModel):
-    """Ritmo de aporte. Base do "≈ N meses para chegar ao alvo", medido do lado
-    conservador: mediana do dinheiro LÍQUIDO dos últimos meses completos."""
+    """Ritmo de aporte. Base do "≈ N meses para chegar ao alvo" e do aporte de partida da
+    Projeção: a média do dinheiro LÍQUIDO dos últimos 12 meses completos, com a mediana
+    dos três últimos ao lado como ritmo recente."""
 
     months: List[MonthlyContribution] = Field(default_factory=list)
     pace: Optional[float] = Field(
-        None, description="Mediana mensal de `net` nos últimos 3 meses completos (BRL). None "
-        "sem dado ou sem dinheiro entrando."
+        None, description="Média mensal de `net` nos últimos 12 meses completos, ou nos que "
+        "existirem (BRL). None sem dado ou sem dinheiro entrando."
     )
-    pace_months: int = Field(0, description="Quantos meses entraram na mediana.")
+    pace_months: int = Field(0, description="Quantos meses entraram na média.")
+    recent_median: Optional[float] = Field(
+        None, description="Mediana mensal de `net` nos últimos 3 meses completos (BRL): o "
+        "ritmo recente. None sem dado ou sem dinheiro entrando."
+    )
+    recent_median_months: int = Field(0, description="Quantos meses entraram na mediana.")
     reference: Optional[float] = Field(None, description="Aporte habitual (BRL).")
     reference_source: Optional[str] = Field(
         None, description="'aporte_default' (o do Plantar) | 'median' (mediana dos meses)."

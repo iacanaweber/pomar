@@ -216,7 +216,7 @@ function ParaOAlvo({
         {prazo.months != null && pace != null && ritmo ? (
           <>
             , <strong>≈ {prazo.months === 1 ? "1 mês" : `${prazo.months} meses`}</strong> no seu
-            ritmo ({money(pace)}/mês, mediana{" "}
+            ritmo ({money(pace)}/mês, média{" "}
             {ritmo.pace_months === 1 ? "do último mês" : `dos últimos ${ritmo.pace_months} meses`}
             ), a preço constante.
           </>

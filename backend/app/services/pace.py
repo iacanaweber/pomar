@@ -1,8 +1,16 @@
 """Ritmo de aporte: quanto dinheiro novo entra por mês. Puro.
 
-Serve à pergunta "em quanto tempo eu chego ao alvo sem vender?", e por isso é medido do
-lado conservador. Um ritmo inflado encurta o prazo na tela, e prazo otimista é defeito
-aqui: quem planeja com ele planeja aposentadoria.
+Serve a "em quanto tempo eu chego ao alvo sem vender?" e ao aporte de partida da
+Projeção. Dois números, porque respondem coisas diferentes:
+
+* **O ritmo (`pace`) é a MÉDIA dos últimos 12 meses completos**, ou dos que existirem
+  enquanto a carteira tem menos de um ano. Um ano inteiro já contém o 13º, as férias e o
+  mês fraco, e a média dele é exatamente o que entrou no ano ÷ 12: é o aporte de verdade,
+  sem otimismo. A mediana de três meses que vinha antes era refém de um mês só (um agosto
+  de venda líquida tirava um terço do ritmo).
+* **O ritmo recente (`recent_median`) é a MEDIANA dos três últimos.** É o contraponto
+  conservador: diz se o hábito dos últimos meses está abaixo da média do ano, sem que um
+  13º aportado de uma vez o puxe para cima.
 
 **Os fluxos são os do TWR** (`twr.normalize_flows` e `twr.fixed_income_flows`): compra
 entra positiva com a taxa, venda e resgate negativos, e **provento é SAÍDA**. Somados por
@@ -27,9 +35,11 @@ from datetime import date
 from statistics import median
 from typing import Any, Dict, Iterable, List, Optional
 
-# Meses usados na mediana do ritmo e na janela exibida.
-PACE_MONTHS = 3
-WINDOW_MONTHS = 6
+# Meses na média do ritmo, na mediana recente, na referência e na janela exibida.
+PACE_MONTHS = 12
+RECENT_MONTHS = 3
+REFERENCE_MONTHS = 6
+WINDOW_MONTHS = 12
 # Abaixo desta fração da referência, o mês conta como lento.
 SLOW_FRACTION = 0.75
 
@@ -86,13 +96,20 @@ def monthly_contributions(
 
 
 def pace(series: List[Dict[str, Any]], k: int = PACE_MONTHS) -> Optional[float]:
-    """MEDIANA do dinheiro líquido dos últimos `k` meses (ou dos que existirem). `None` sem
-    mês completo, ou quando ela não é positiva: sem dinheiro entrando, prazo não existe.
+    """MÉDIA do dinheiro líquido dos últimos `k` meses (ou dos que existirem), em
+    centavos. `None` sem mês completo, ou quando ela não é positiva: sem dinheiro
+    entrando, prazo não existe."""
+    ultimos = series[-k:]
+    if not ultimos:
+        return None
+    centavos = sum(round(m["net"] * 100) for m in ultimos)
+    media = round(centavos / len(ultimos)) / 100
+    return media if media > 0 else None
 
-    Mediana e não média por causa do mês atípico: um 13º salário ou uma transferência de
-    reserva aportada de uma vez puxaria a média para cima por três meses, e o prazo na
-    tela encurtaria sem que o hábito tivesse mudado.
-    """
+
+def recent_median(series: List[Dict[str, Any]], k: int = RECENT_MONTHS) -> Optional[float]:
+    """MEDIANA do dinheiro líquido dos últimos `k` meses: o ritmo recente, que um 13º
+    aportado de uma vez não infla. Mesmas regras de `None` do `pace`."""
     ultimos = series[-k:]
     if not ultimos:
         return None
@@ -103,11 +120,13 @@ def pace(series: List[Dict[str, Any]], k: int = PACE_MONTHS) -> Optional[float]:
 def reference(
     series: List[Dict[str, Any]], aporte_default: Optional[float]
 ) -> tuple[Optional[float], Optional[str]]:
-    """O aporte "habitual": o que o usuário declarou no Plantar ou, sem isso, a mediana dos
-    meses exibidos. Devolve `(valor, origem)`."""
+    """O aporte "habitual": o que o usuário declarou no Plantar ou, sem isso, a mediana
+    dos últimos `REFERENCE_MONTHS` meses (seis, como sempre foi: a janela exibida cresceu
+    para doze, e o "abaixo do habitual" não devia mudar de sentido com ela). Devolve
+    `(valor, origem)`."""
     if aporte_default is not None and aporte_default > 0:
         return round(float(aporte_default), 2), "aporte_default"
-    brutos = [m["gross"] for m in series]
+    brutos = [m["gross"] for m in series[-REFERENCE_MONTHS:]]
     if not brutos:
         return None, None
     med = round(median(brutos), 2)

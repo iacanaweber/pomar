@@ -1519,7 +1519,8 @@ def test_ritmo_de_aporte_soma_ghostfolio_e_renda_fixa(authed_client, monkeypatch
            json={"kind": "deposit", "amount": 500.0, "entry_date": _meses_atras(1)})
     d = c.get("/api/contributions/pace").json()
     assert [m["net"] for m in d["months"]] == [2_000.0, 2_000.0, 1_500.0]
-    assert d["pace"] == 2_000.0 and d["pace_months"] == 3
+    assert d["pace"] == pytest.approx(1_833.33) and d["pace_months"] == 3
+    assert d["recent_median"] == 2_000.0 and d["recent_median_months"] == 3
     assert d["reference_source"] == "median" and d["slow"] is False
 
 
