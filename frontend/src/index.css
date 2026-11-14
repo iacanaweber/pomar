@@ -2987,11 +2987,6 @@ select {
   margin-top: var(--sp-16);
   margin-bottom: 0;
 }
-.pace-head {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .pace-valor {
   font-size: var(--fs-20);
   font-variant-numeric: tabular-nums;

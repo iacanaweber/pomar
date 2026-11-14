@@ -166,13 +166,14 @@ mês em que termina (novembro = 28/10 a 27/11): o salário cai na virada, e o ap
 sai ora no dia 28, ora no dia 2. No mês do calendário isso fazia um mês com dois aportes e
 outro com nenhum. O dia de início é a constante `CYCLE_START_DAY` em `services/pace.py`.
 O ritmo tem card próprio, logo abaixo do Hoje vs Alvo (na Carteira e no Plantar): o valor,
-de quais meses ele sai, as barras mês a mês com a média por cima, e o ritmo recente.
+o ritmo recente e as barras mês a mês com a média por cima. Quais meses entram e como a
+janela de 28 a 27 funciona está no (i) do título, não no card.
 
 O "máximo do aporte para o piso" dos Ajustes avançados do Plantar vale para o plano que se
 calcula, e o diagnóstico ao lado responde a ele na hora. A Carteira usa o padrão salvo; o
 Plantar avisa enquanto o ajuste não estiver salvo. Quando o piso tem teto por aporte, o prazo é o maior entre
 o do total e o do piso no ritmo dele. Tudo a preço constante, sem projeção de
-rentabilidade. "Ritmo abaixo do habitual" só aparece com dois meses lentos seguidos.
+rentabilidade.
 
 ---
 

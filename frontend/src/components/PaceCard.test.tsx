@@ -44,16 +44,16 @@ const reais: ContributionPace = {
 const txt = (s: string | null) => (s ?? "").replace(/\u00a0/g, " ");
 
 describe("PaceCard", () => {
-  it("com menos de um ano: a média dos meses que existem, e quando ela vira anual", () => {
-    render(<PaceCard ritmo={reais} />);
+  it("o número e o ritmo recente, sem as notas de rodapé", () => {
+    render(<PaceCard ritmo={{ ...reais, slow: true, reference: 4_981.2 }} />);
     expect(txt(screen.getByText(/R\$/, { selector: ".pace-valor" }).textContent)).toBe(
       "R$ 6.120,81",
     );
-    expect(
-      screen.getByText(/média dos 7 meses completos, abr\/2026 a out\/2026/),
-    ).toHaveTextContent("vira média móvel de 12 meses em 28/03/2027");
     expect(screen.getByText(/Ritmo recente/)).toHaveTextContent("R$ 4.196,93/mês");
-    expect(screen.getByText(/mediana dos últimos 3 meses/)).toBeInTheDocument();
+    // tiradas a pedido: a origem da média, a nota da janela e o "abaixo do habitual"
+    expect(screen.queryByText(/meses completos/)).toBeNull();
+    expect(screen.queryByText(/Dinheiro líquido/)).toBeNull();
+    expect(screen.queryByText(/abaixo do habitual/)).toBeNull();
   });
 
   it("a leitura parte do último mês, com as datas dele; o negativo aparece como negativo", () => {
@@ -63,23 +63,6 @@ describe("PaceCard", () => {
     );
     expect(container.querySelectorAll("rect.bar-down")).toHaveLength(1);
     expect(container.querySelectorAll("rect.bar-up")).toHaveLength(6);
-  });
-
-  it("com doze meses, a média móvel e sem promessa de virar anual", () => {
-    const meses = Array.from({ length: 12 }, (_, k) =>
-      mes(`${k < 2 ? 2025 : 2026}-${String(((k + 10) % 12) + 1).padStart(2, "0")}`, 1_000),
-    );
-    render(<PaceCard ritmo={{ ...reais, months: meses, pace: 1_000, pace_months: 12 }} />);
-    expect(
-      screen.getByText(/média dos últimos 12 meses, nov\/2025 a out\/2026/),
-    ).not.toHaveTextContent("vira");
-  });
-
-  it("explica a janela de 28 a 27 e diz qual mês está em andamento", () => {
-    render(<PaceCard ritmo={reais} />);
-    const nota = screen.getByText(/Dinheiro líquido/);
-    expect(nota).toHaveTextContent("Cada mês vai do dia 28 do mês anterior ao dia 27");
-    expect(nota).toHaveTextContent("nov/2026 (28/10 a 27/11) ainda está em andamento");
   });
 
   it("sem ritmo, diz por quê em vez de mostrar zero", () => {
