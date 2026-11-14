@@ -48,7 +48,9 @@ export function Plot({
   marginRight?: number;
   size?: "md" | "sm";
   active: number | null;
-  onActive: (i: number | null) => void;
+  /** Recebe também o tipo de ponteiro: no toque a leitura fica presa depois que o dedo
+   *  sai, e quem usa o gráfico precisa saber disso para oferecer a volta. */
+  onActive: (i: number | null, pointerType?: string) => void;
   ariaLabel: string;
   children: (s: Scales) => ReactNode;
 }) {
@@ -69,7 +71,7 @@ export function Plot({
   const ler = (e: PointerEvent<SVGRectElement>) => {
     const caixa = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
     if (!caixa) return;
-    onActive(nearestIndex(e.clientX - caixa.left, n, left, right));
+    onActive(nearestIndex(e.clientX - caixa.left, n, left, right), e.pointerType);
   };
 
   const ancora = (px: number) =>
@@ -111,8 +113,15 @@ export function Plot({
         {children({ x, y, left, right, top, bottom, width, height })}
         {/* Rótulos da grade por cima das séries, com halo da cor do card: dentro da área,
             para não gastar margem esquerda que no celular não existe. */}
+        {/* O "0" vai ABAIXO da linha (quando há espaço): é dali que todas as séries
+            partem, e o halo dele cortava a origem delas. */}
         {yTicks.map((t) => (
-          <text key={`t${t}`} x={left + 2} y={y(t) - 4} className="chart-tick chart-tick-y">
+          <text
+            key={`t${t}`}
+            x={left + 2}
+            y={t === 0 && t !== lo ? y(t) + 13 : y(t) - 4}
+            className="chart-tick chart-tick-y"
+          >
             {yFormat(t)}
           </text>
         ))}
@@ -126,7 +135,7 @@ export function Plot({
           onPointerMove={ler}
           onPointerLeave={(e) => {
             // No toque o dedo sai ao levantar; a última leitura fica na tela.
-            if (e.pointerType === "mouse") onActive(null);
+            if (e.pointerType === "mouse") onActive(null, "mouse");
           }}
         />
       </svg>

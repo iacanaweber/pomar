@@ -262,7 +262,12 @@ export function PortfolioPage() {
         (performance.isLoading ? (
           <Skeleton blocks={["lg"]} label="Carregando a curva de rendimento" />
         ) : performance.data ? (
-          <PerformanceChart data={performance.data} window={perfWindow} onWindow={setPerfWindow} />
+          <PerformanceChart
+            data={performance.data}
+            window={perfWindow}
+            onWindow={setPerfWindow}
+            updating={performance.isPlaceholderData}
+          />
         ) : (
           <p className="muted">Curva de rendimento indisponível.</p>
         ))}

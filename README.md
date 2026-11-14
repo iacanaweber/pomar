@@ -190,16 +190,21 @@ resgates de renda fixa dos lançamentos do próprio app. Um dividendo entra como
 preço cai ex-dividendo e o dinheiro sai do que é medido, então sem registrar a saída o TWR
 leria a queda como prejuízo.
 
-Abaixo da curva, dois gráficos que leem a mesma série semanal, com a leitura compartilhada
-(arrastar o dedo num move a semana dos outros):
+A tela tem três cards sob um seletor de período (3 meses, 6 meses, 1 ano, Tudo) que vale
+para os três, com a leitura compartilhada (arrastar o dedo num move a semana dos outros):
 
-- **Patrimônio e dinheiro que entrou** — a linha do patrimônio e a do dinheiro líquido que
-  entrou desde o início da janela (a mesma conta do "aporte × mercado"). O vão entre as duas
-  é o que o mercado fez: verde onde o patrimônio passou do que entrou, vermelho onde ficou
-  abaixo.
-- **Semana a semana** — o retorno de cada semana em barra, com o CDI da mesma semana por
-  cima. Uma semana sozinha é ruído; o gráfico serve para achar a semana que explica um salto
-  da curva.
+- **Sua carteira × referências** — a curva do TWR contra os índices ligados, e quanto a
+  carteira ficou acima ou abaixo da **sua estratégia**, em pontos percentuais.
+- **Quanto foi aporte, quanto foi rendimento** — o patrimônio, o XIRR e a linha do
+  dinheiro líquido que entrou desde o início da janela (a mesma conta do "aporte ×
+  rendimento"). O vão entre as duas é o rendimento: verde onde o patrimônio passou do que
+  entrou, vermelho onde ficou abaixo.
+- **Semana a semana** — o retorno de cada semana em barra, com o CDI médio da janela como
+  linha de referência. Uma semana sozinha é ruído; o gráfico serve para achar a semana que
+  explica um salto da curva.
+
+Trocar o período mantém a janela anterior na tela até a nova chegar, e as comparações
+ligadas ficam lembradas no navegador.
 
 Os gráficos são desenhados na largura real da tela, não num desenho fixo esticado: no
 celular o texto continua do tamanho de texto.

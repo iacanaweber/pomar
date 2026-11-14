@@ -89,6 +89,12 @@ export function nearestIndex(px: number, n: number, x0: number, x1: number): num
   return Math.min(n - 1, Math.max(0, Math.round(t * (n - 1))));
 }
 
+/** "yyyy-mm-dd" -> "dd/mm/aa", a data da tabela. */
+export function shortDate(iso: string): string {
+  const [a, m, d] = iso.slice(0, 10).split("-");
+  return `${d}/${m}/${a.slice(2)}`;
+}
+
 /** Domingo de fechamento ISO -> "dd/mm", o rótulo curto de semana. */
 export function shortWeek(weekEnd: string): string {
   const [, m, d] = weekEnd.split("-");

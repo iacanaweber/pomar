@@ -201,7 +201,7 @@ export function ProjectionView({
                     cx={x(hover)}
                     cy={y(aportes[hover])}
                     r={3.5}
-                    fill="var(--muted)"
+                    fill="var(--perf-entered)"
                     className="chart-dot"
                   />
                   <circle

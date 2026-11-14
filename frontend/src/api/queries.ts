@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./client";
 import type {
   AccountIn,
@@ -212,12 +212,16 @@ export function useSetAssignments() {
 
 export const useIndexers = () => useQuery({ queryKey: keys.indexers, queryFn: api.indexers });
 
-/** Curva de rendimento. A série é semanal, então cache longo: ela não muda entre visitas. */
+/** Curva de rendimento. A série é semanal, então cache longo: ela não muda entre visitas.
+ *
+ *  Trocar de janela mantém a anterior na tela até a nova chegar. Sem isso o esqueleto
+ *  desmontava os gráficos, e as séries ligadas e a semana lida voltavam ao padrão. */
 export const usePerformance = (window = "all") =>
   useQuery({
     queryKey: [...keys.performance, window],
     queryFn: () => api.performance(window),
     staleTime: 30 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
 
 /** Ritmo de aporte dos últimos meses completos. Só muda quando entra transação nova, e o

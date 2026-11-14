@@ -1,29 +1,42 @@
 import type { PerformanceResponse } from "../../types";
-import { monthTicks, niceTicks, shortWeek, weeklyFromCumulative } from "../../lib/chart";
+import { monthTicks, niceTicks, weeklyFromCumulative } from "../../lib/chart";
 import { signedPct } from "../../lib/format";
 import { Plot, PointMark } from "../chart/Plot";
+import { WeekLabel } from "./WeekLabel";
 
 type Points = NonNullable<PerformanceResponse["points"]>;
 
-/** Retorno semana a semana: uma barra por semana, com o CDI da semana por cima.
+/** Retorno semana a semana: uma barra por semana, com o CDI como linha de referência.
  *
  *  Uma semana sozinha é quase só ruído. O gráfico serve para achar a semana que explica
- *  um salto da curva, e a nota abaixo diz isso, para ninguém julgar a carteira por ele. */
+ *  um salto da curva, e a nota abaixo diz isso, para ninguém julgar a carteira por ele.
+ *
+ *  O CDI semanal é quase constante (~0,2%), então ele é UMA linha na média da janela, no
+ *  azul que ele tem na curva. Um tracinho por barra virava uma faixa com mais de vinte
+ *  semanas no celular, e colado no zero. O CDI de cada semana fica na leitura. */
 export function WeeklyBars({
   points,
   cdi,
   active,
   onActive,
+  onVoltar,
 }: {
   points: Points;
   /** Acumulado do CDI na mesma base da curva, quando a série existe. */
   cdi: (number | null)[] | null;
   active: number | null;
-  onActive: (i: number | null) => void;
+  onActive: (i: number | null, pointerType?: string) => void;
+  onVoltar?: () => void;
 }) {
   const semana = points.map((p, i) => (i === 0 ? null : (p.twr_period ?? null)));
   const cdiSemana = cdi ? weeklyFromCumulative(cdi) : null;
-  const todos = [...semana, ...(cdiSemana ?? [])].filter((v): v is number => v != null);
+  const cdiValidos = (cdiSemana ?? []).filter(
+    (v, i): v is number => v != null && semana[i] != null,
+  );
+  const cdiMedia = cdiValidos.length
+    ? cdiValidos.reduce((a, b) => a + b, 0) / cdiValidos.length
+    : null;
+  const todos = [...semana, cdiMedia].filter((v): v is number => v != null);
   const yTicks = niceTicks(Math.min(0, ...todos), Math.max(0, ...todos, 0.005), 3);
   const passoY = yTicks.length > 1 ? yTicks[1] - yTicks[0] : 0.01;
   const yFormat = (v: number) => signedPct(v, passoY >= 0.01 ? 0 : 1);
@@ -70,17 +83,24 @@ export function WeeklyBars({
                   />
                 );
               })}
-              {cdiSemana?.map((c, i) =>
-                c == null || semana[i] == null ? null : (
+              {cdiMedia != null && (
+                <>
                   <line
-                    key={`cdi${i}`}
-                    x1={x(i) - larg / 2 - 3}
-                    x2={x(i) + larg / 2 + 3}
-                    y1={y(c)}
-                    y2={y(c)}
-                    className="bar-cdi"
+                    x1={left}
+                    x2={right}
+                    y1={y(cdiMedia)}
+                    y2={y(cdiMedia)}
+                    className="bar-cdi-line"
                   />
-                ),
+                  <text
+                    x={right}
+                    y={y(cdiMedia) - 5}
+                    textAnchor="end"
+                    className="chart-tick chart-tick-y"
+                  >
+                    CDI ≈ {signedPct(cdiMedia, 2)}/semana
+                  </text>
+                </>
               )}
               {semana.map((v, i) =>
                 v == null ? null : (
@@ -99,9 +119,7 @@ export function WeeklyBars({
       </Plot>
 
       <p className="perf-readout">
-        <span>
-          Semana de <strong>{shortWeek(points[ativo].week_end)}</strong>:
-        </span>
+        <WeekLabel weekEnd={points[ativo].week_end} lida={active != null} onVoltar={onVoltar} />
         <span className="perf-readout-item">
           carteira{" "}
           <strong className={(semana[ativo] ?? 0) >= 0 ? "perf-up" : "perf-down"}>

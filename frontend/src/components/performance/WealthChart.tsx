@@ -1,12 +1,13 @@
 import { useId } from "react";
 import type { PerformanceResponse } from "../../types";
-import { enteredSeries, monthTicks, niceTicks, shortWeek } from "../../lib/chart";
+import { enteredSeries, monthTicks, niceTicks } from "../../lib/chart";
 import { money, moneyCompact, signedMoney } from "../../lib/format";
 import { Plot, PointMark } from "../chart/Plot";
+import { WeekLabel } from "./WeekLabel";
 
 type Points = NonNullable<PerformanceResponse["points"]>;
 
-/** Patrimônio × dinheiro que entrou: o desenho da frase de aporte × mercado.
+/** Patrimônio × dinheiro que entrou: o desenho da frase de aporte × rendimento.
  *
  *  As duas linhas sobem juntas numa carteira que recebe aporte; o que importa é o VÃO
  *  entre elas, que é o que a carteira fez com o dinheiro. Verde onde o patrimônio passou
@@ -16,10 +17,12 @@ export function WealthChart({
   points,
   active,
   onActive,
+  onVoltar,
 }: {
   points: Points;
   active: number | null;
-  onActive: (i: number | null) => void;
+  onActive: (i: number | null, pointerType?: string) => void;
+  onVoltar?: () => void;
 }) {
   const id = useId().replace(/:/g, "");
   const entrou = enteredSeries(points);
@@ -27,7 +30,7 @@ export function WealthChart({
   const todos = [...entrou, ...valores];
   const yTicks = niceTicks(Math.min(...todos), Math.max(...todos), 4);
   const ativo = active ?? points.length - 1;
-  const mercado = Math.round((valores[ativo] - entrou[ativo]) * 100) / 100;
+  const rendimento = Math.round((valores[ativo] - entrou[ativo]) * 100) / 100;
 
   return (
     <>
@@ -88,7 +91,7 @@ export function WealthChart({
                     cx={x(active)}
                     cy={y(entrou[active])}
                     r={3.5}
-                    fill="var(--muted)"
+                    fill="var(--perf-entered)"
                     className="chart-dot"
                   />
                   <circle
@@ -106,9 +109,7 @@ export function WealthChart({
       </Plot>
 
       <p className="perf-readout">
-        <span>
-          Semana de <strong>{shortWeek(points[ativo].week_end)}</strong>:
-        </span>
+        <WeekLabel weekEnd={points[ativo].week_end} lida={active != null} onVoltar={onVoltar} />
         <span className="perf-readout-item">
           <span
             className="perf-swatch"
@@ -122,8 +123,10 @@ export function WealthChart({
           entrou {money(entrou[ativo])}
         </span>
         <span className="perf-readout-item">
-          mercado{" "}
-          <strong className={mercado >= 0 ? "perf-up" : "perf-down"}>{signedMoney(mercado)}</strong>
+          rendimento{" "}
+          <strong className={rendimento >= 0 ? "perf-up" : "perf-down"}>
+            {signedMoney(rendimento)}
+          </strong>
         </span>
       </p>
     </>

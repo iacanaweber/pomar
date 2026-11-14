@@ -221,6 +221,9 @@
   --perf-4: #0f9490;
   --perf-5: #6250d6;
   --perf-6: #eda100;
+  /* "Dinheiro que entrou" / "você aportou": neutro, tracejado. No escuro o --muted tinha
+     a mesma luminância do verde da carteira (1,05:1); lá ele sobe para a tinta. */
+  --perf-entered: var(--muted);
 }
 
 /* Dark mode: escolha manual ([data-theme="dark"]) ou preferência do sistema. */
@@ -276,6 +279,7 @@
   --perf-4: #17a8a3;
   --perf-5: #9085e9;
   --perf-6: #c98500;
+  --perf-entered: var(--ink);
 }
 
 * {
@@ -2889,6 +2893,21 @@ select {
   flex-direction: column;
   gap: 14px;
 }
+/* A janela nova está vindo: a anterior fica na tela, recuada, em vez de piscar um
+   esqueleto e perder as séries ligadas e a semana lida. */
+.perf-updating > .card {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+.perf-stack > .perf-window {
+  width: 100%;
+  max-width: 420px;
+}
+.perf-voltar {
+  font-size: inherit;
+  padding: 0;
+  min-height: 0;
+}
 .perf h3 {
   margin: 0;
 }
@@ -2903,7 +2922,7 @@ select {
 }
 .wealth-entered {
   fill: none;
-  stroke: var(--muted);
+  stroke: var(--perf-entered);
   stroke-width: 2;
   stroke-dasharray: 5 4;
   stroke-linejoin: round;
@@ -2918,7 +2937,7 @@ select {
 .wealth-key {
   width: 14px;
   height: 0;
-  border-top: 2px dashed var(--muted);
+  border-top: 2px dashed var(--perf-entered);
   flex-shrink: 0;
 }
 
@@ -2932,17 +2951,16 @@ select {
 .bar-dim {
   opacity: 0.4;
 }
-.bar-cdi {
-  stroke: var(--ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-  opacity: 0.75;
+/* O CDI no azul que ele tem na curva: uma linha de referência, não uma série a mais. */
+.bar-cdi-line {
+  stroke: var(--perf-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
 }
 .bar-cdi-key {
-  width: 12px;
+  width: 14px;
   height: 0;
-  border-top: 2px solid var(--ink);
-  opacity: 0.75;
+  border-top: 2px dashed var(--perf-2);
   flex-shrink: 0;
 }
 
@@ -2976,7 +2994,7 @@ select {
 }
 .proj-contrib {
   fill: none;
-  stroke: var(--muted);
+  stroke: var(--perf-entered);
   stroke-width: 2;
   stroke-dasharray: 5 4;
 }

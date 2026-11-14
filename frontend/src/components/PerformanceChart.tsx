@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import type { PerformanceResponse } from "../types";
-import { declutter, monthTicks, niceTicks, shortWeek } from "../lib/chart";
-import { duracao, money, pct, signedMoney, signedPct } from "../lib/format";
+import { declutter, monthTicks, niceTicks, shortDate, shortWeek } from "../lib/chart";
+import { duracao, money, pct, signedMoney, signedPct, signedPp } from "../lib/format";
+import { usePerfSeries } from "../hooks/usePerfSeries";
 import { Plot, PointMark } from "./chart/Plot";
 import { lineCap, seriesRank, seriesStyle } from "./performance/series";
 import { SeriesSwatch } from "./performance/SeriesSwatch";
 import { WealthChart } from "./performance/WealthChart";
 import { WeeklyBars } from "./performance/WeeklyBars";
+import { WeekLabel } from "./performance/WeekLabel";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -69,16 +71,25 @@ export function PerformanceChart({
   data,
   window: window_,
   onWindow,
+  updating = false,
 }: {
   data: PerformanceResponse;
   window: string;
   /** A janela é do SERVIDOR (ela recorta a série e reencadeia o TWR), então o estado
    *  mora na página e a troca refaz a busca — não é um filtro de exibição. */
   onWindow: (w: string) => void;
+  /** A janela nova ainda está vindo e a tela mostra a anterior. */
+  updating?: boolean;
 }) {
-  const [on, setOn] = useState<string[]>(DEFAULT_ON);
+  const [on, setOn] = usePerfSeries(DEFAULT_ON);
   const [hover, setHover] = useState<number | null>(null);
+  // Leitura pelo dedo: ela fica presa quando o dedo sai, e aí a tela oferece a volta.
+  const [toque, setToque] = useState(false);
   const [tabela, setTabela] = useState(false);
+  const ler = (i: number | null, tipo?: string) => {
+    setHover(i);
+    setToque(tipo != null && tipo !== "mouse");
+  };
 
   // Idem: sem memo, os `?? []` refazem o useMemo das séries a cada render.
   const points = useMemo(() => data.points ?? [], [data.points]);
@@ -157,36 +168,52 @@ export function PerformanceChart({
   // efeito, ele simplesmente deixa de valer.
   const lido = hover != null && hover < points.length ? hover : null;
   const ativo = lido ?? points.length - 1;
+  const voltar = toque && lido != null ? () => setHover(null) : undefined;
+
+  // "Fui melhor que a minha estratégia?": a diferença dos acumulados na última semana em
+  // que as duas existem. É o realizado, não projeção.
+  const estrategia = disponiveis.find((b) => b.code === "COMPOSITE")?.values ?? null;
+  const contraEstrategia = (i: number): number | null => {
+    const c = points[i]?.twr_cumulative;
+    const e = estrategia?.[i];
+    return c == null || e == null ? null : (c - e) * 100;
+  };
+  let ultimaComum: number | null = null;
+  for (let i = points.length - 1; i >= 0 && estrategia; i--) {
+    if (contraEstrategia(i) != null) {
+      ultimaComum = i;
+      break;
+    }
+  }
+  const difFinal = ultimaComum == null ? null : contraEstrategia(ultimaComum);
+  const difLida = series.some((s) => s.code === "COMPOSITE") ? contraEstrategia(ativo) : null;
 
   return (
-    <div className="perf-stack">
+    <div className={`perf-stack ${updating ? "perf-updating" : ""}`} aria-busy={updating}>
+      {/* A janela muda os TRÊS cards, por isso mora acima deles. */}
+      <div className="seg perf-window" role="group" aria-label="Período">
+        {WINDOWS.map((w) => (
+          <button
+            key={w.key}
+            aria-pressed={window_ === w.key}
+            className={`seg-btn ${window_ === w.key ? "seg-on" : ""}`}
+            onClick={() => onWindow(w.key)}
+          >
+            {w.label}
+          </button>
+        ))}
+      </div>
+
       <section className="card perf">
-        <div className="perf-head">
-          <h3>Curva de rendimento</h3>
-          <div className="seg perf-window" aria-label="Janela">
-            {WINDOWS.map((w) => (
-              <button
-                key={w.key}
-                aria-pressed={window_ === w.key}
-                className={`seg-btn ${window_ === w.key ? "seg-on" : ""}`}
-                onClick={() => onWindow(w.key)}
-              >
-                {w.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <h3>Sua carteira × referências</h3>
 
-        {/* Os dois números respondem perguntas diferentes e por isso ficam lado a lado, com
-          rótulo curto e distinto — não são duas versões do mesmo.
-
-          Abaixo de um ano nenhum dos dois é anualizado: o servidor manda `null` nos campos
-          anuais e a tela diz o período. "+6% em 7 semanas" é o que aconteceu; "+57% a.a."
-          era uma extrapolação com cara de projeção. */}
+        {/* Abaixo de um ano nada é anualizado: o servidor manda `null` nos campos anuais e
+          a tela diz o período. "+6% em 7 semanas" é o que aconteceu; "+57% a.a." era uma
+          extrapolação com cara de projeção. */}
         <div className="perf-stats">
           <div className="perf-stat">
             <Tooltip metricKey="twr">
-              <span className="muted">TWR</span>
+              <span className="muted">Rentabilidade (TWR)</span>
             </Tooltip>
             <strong className={(data.twr ?? 0) >= 0 ? "perf-up" : "perf-down"}>
               {signedPct(data.twr)}
@@ -197,28 +224,17 @@ export function PerformanceChart({
                 : `em ${duracao(data.days ?? 0)}`}
             </span>
           </div>
-          <div className="perf-stat">
-            <Tooltip metricKey="xirr">
-              <span className="muted">Seu dinheiro rendeu</span>
-            </Tooltip>
-            <strong className={(rendeu ?? 0) >= 0 ? "perf-up" : "perf-down"}>
-              {signedPct(rendeu)}
-            </strong>
-            <span className="muted">
-              {rendeu == null
-                ? "não se compara a índice"
-                : data.xirr != null
-                  ? "ao ano · não se compara a índice"
-                  : `em ${duracao(data.days ?? 0)} · não se compara a índice`}
-            </span>
-            {data.xirr_ambiguous && (
-              <span className="muted">Mais de uma taxa fecha estes fluxos; mostramos a menor.</span>
-            )}
-          </div>
-          <div className="perf-stat">
-            <span className="muted">Patrimônio</span>
-            <strong>{money(data.current_value)}</strong>
-          </div>
+          {difFinal != null && (
+            <div className="perf-stat">
+              <span className="muted">Contra sua estratégia</span>
+              <strong className={difFinal >= 0 ? "perf-up" : "perf-down"}>
+                {signedPp(difFinal)}
+              </strong>
+              <span className="muted">
+                {difFinal >= 0 ? "acima" : "abaixo"} da carteira alvo no mesmo período
+              </span>
+            </div>
+          )}
         </div>
 
         {poucosPontos ? (
@@ -237,8 +253,12 @@ export function PerformanceChart({
               }
               marginRight={80}
               active={lido}
-              onActive={setHover}
-              ariaLabel={`Retorno acumulado: sua carteira ${signedPct(data.twr)} em ${points.length} semanas`}
+              onActive={ler}
+              ariaLabel={`Retorno acumulado em ${points.length} semanas: ${series
+                .map(
+                  (s) => `${s.label} ${signedPct([...s.values].reverse().find((v) => v != null))}`,
+                )
+                .join(", ")}`}
             >
               {({ x, y, right, top, bottom }) => {
                 // Rótulo direto na ponta: identidade sem depender de cor nem de hover. Duas
@@ -327,13 +347,17 @@ export function PerformanceChart({
 
             <p className="perf-readout">
               {/* Num span só: solto no flex, o ":" virava item próprio, longe da data. */}
-              <span>
-                Semana de <strong>{shortWeek(points[ativo].week_end)}</strong>:
-              </span>
+              <WeekLabel weekEnd={points[ativo].week_end} lida={lido != null} onVoltar={voltar} />
               {series.map((s) => (
                 <span key={s.code} className="perf-readout-item">
                   <SeriesSwatch color={s.color} dash={s.dash} strong={s.hero} />
                   {s.short} {signedPct(s.values[ativo])}
+                  {s.code === "COMPOSITE" && difLida != null && (
+                    <strong className={difLida >= 0 ? "perf-up" : "perf-down"}>
+                      {" "}
+                      (carteira {signedPp(difLida)})
+                    </strong>
+                  )}
                 </span>
               ))}
             </p>
@@ -410,11 +434,37 @@ export function PerformanceChart({
         ))}
       </section>
 
-      {points.length > 1 && (
-        <section className="card perf">
-          <h3>Patrimônio e dinheiro que entrou</h3>
-          {/* Numa carteira que recebe aporte todo mês o patrimônio cresce com a bolsa parada.
-          Esta frase diz quanto do crescimento foi dinheiro novo e quanto foi a carteira. */}
+      <section className="card perf">
+        <h3>Quanto foi aporte, quanto foi rendimento</h3>
+        <div className="perf-stats">
+          <div className="perf-stat">
+            <span className="muted">Patrimônio</span>
+            <strong>{money(data.current_value)}</strong>
+          </div>
+          {/* Taxa do DINHEIRO, sensível a quando cada aporte entrou: mora aqui, longe dos
+            índices, porque não se compara a eles. */}
+          <div className="perf-stat">
+            <Tooltip metricKey="xirr">
+              <span className="muted">Seu dinheiro rendeu</span>
+            </Tooltip>
+            <strong className={(rendeu ?? 0) >= 0 ? "perf-up" : "perf-down"}>
+              {signedPct(rendeu)}
+            </strong>
+            <span className="muted">
+              {rendeu == null
+                ? "sem fluxos na janela"
+                : data.xirr != null
+                  ? "ao ano"
+                  : `em ${duracao(data.days ?? 0)}`}
+            </span>
+            {data.xirr_ambiguous && (
+              <span className="muted">Mais de uma taxa fecha estes fluxos; mostramos a menor.</span>
+            )}
+          </div>
+        </div>
+        {points.length > 1 && (
+          /* Numa carteira que recebe aporte todo mês o patrimônio cresce com a bolsa parada.
+            Esta frase diz quanto do crescimento foi dinheiro novo e quanto foi a carteira. */
           <div className="perf-decomp">
             <p className="flush">
               <Tooltip metricKey="market_gain">
@@ -425,21 +475,23 @@ export function PerformanceChart({
               <strong className={(data.market_gain ?? 0) >= 0 ? "perf-up" : "perf-down"}>
                 {signedMoney(data.market_gain ?? 0)}
               </strong>{" "}
-              do mercado.
+              de rendimento.
             </p>
             <p className="muted fine-print flush">
               Entrou: compras e depósitos, menos vendas e resgates
               {(data.dividends ?? 0) > 0 &&
                 `, menos ${money(data.dividends ?? 0)} de proventos recebidos`}
-              . O mercado inclui {(data.dividends ?? 0) > 0 ? "esses proventos e " : ""}o rendimento
-              da renda fixa.
+              . O rendimento é o da bolsa somado aos juros da renda fixa
+              {(data.dividends ?? 0) > 0 ? " e a esses proventos" : ""}.
               {estimadoNoFim != null &&
                 ` Inclui ${money(estimadoNoFim)} de rendimento estimado da RF na última semana.`}
             </p>
           </div>
-          {!poucosPontos && <WealthChart points={points} active={lido} onActive={setHover} />}
-        </section>
-      )}
+        )}
+        {!poucosPontos && (
+          <WealthChart points={points} active={lido} onActive={ler} onVoltar={voltar} />
+        )}
+      </section>
 
       {!poucosPontos && (
         <section className="card perf">
@@ -448,7 +500,8 @@ export function PerformanceChart({
             points={points}
             cdi={disponiveis.find((b) => b.code === "CDI")?.values ?? null}
             active={lido}
-            onActive={setHover}
+            onActive={ler}
+            onVoltar={voltar}
           />
           <p className="muted perf-note">
             Uma semana sozinha é quase só ruído: serve para achar a semana que explica um salto na
@@ -498,9 +551,10 @@ function PerformanceTable({ data, series }: { data: PerformanceResponse; series:
       <table className="perf-table">
         <thead>
           <tr>
-            <th scope="col">Semana</th>
+            <th scope="col">Semana até</th>
             <th scope="col">Patrimônio</th>
             <th scope="col">Aporte</th>
+            <th scope="col">Na semana</th>
             {series.map((s) => (
               <th scope="col" key={s.code}>
                 {s.label}
@@ -512,7 +566,7 @@ function PerformanceTable({ data, series }: { data: PerformanceResponse; series:
           {points.map((p, i) => (
             <tr key={p.week_of}>
               <th scope="row">
-                {p.week_end}
+                {shortDate(p.week_end)}
                 {p.late && <span className="muted"> · atrasado</span>}
                 {p.rf_estimated != null && (
                   <span
@@ -528,6 +582,7 @@ function PerformanceTable({ data, series }: { data: PerformanceResponse; series:
               </th>
               <td>{money(p.total_value)}</td>
               <td>{p.flow_net ? money(p.flow_net) : "—"}</td>
+              <td>{i === 0 ? "—" : signedPct(p.twr_period, 2)}</td>
               {series.map((s) => (
                 <td key={s.code}>{signedPct(s.values[i])}</td>
               ))}

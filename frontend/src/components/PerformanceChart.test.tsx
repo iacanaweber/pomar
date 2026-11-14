@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 import type { PerformanceResponse } from "../types";
@@ -76,12 +76,15 @@ describe("enteredSeries", () => {
   });
 });
 
+// As séries ligadas ficam no localStorage: cada teste parte do padrão.
+beforeEach(() => localStorage.clear());
+
 describe("PerformanceChart", () => {
   it("com quatro pontos ou mais, desenha a curva e o patrimônio", () => {
     render(<PerformanceChart data={serie(6)} window="all" onWindow={() => {}} />);
-    expect(screen.getByRole("heading", { name: "Curva de rendimento" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sua carteira × referências" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Patrimônio e dinheiro que entrou" }),
+      screen.getByRole("heading", { name: "Quanto foi aporte, quanto foi rendimento" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Semana a semana" })).toBeInTheDocument();
     expect(screen.getAllByRole("img")).toHaveLength(3);
@@ -97,10 +100,46 @@ describe("PerformanceChart", () => {
       clientX: 10_000,
       pointerType: "touch",
     });
-    expect(screen.getAllByText(/Semana de/)[0]).toHaveTextContent(/Semana de \d{2}\/\d{2}/);
+    expect(screen.getAllByText(/Semana até/)[0]).toHaveTextContent(/Semana até \d{2}\/\d{2}/);
+    // No toque a leitura fica presa: o link devolve à última semana, nos três cards.
+    fireEvent.click(screen.getAllByRole("button", { name: "voltar à última" })[0]);
+    expect(screen.queryAllByRole("button", { name: "voltar à última" })).toHaveLength(0);
+    expect(screen.getAllByText(/Última semana, até/)).toHaveLength(3);
+    fireEvent.pointerDown(container.querySelector(".chart-capture")!, {
+      clientX: 10_000,
+      pointerType: "touch",
+    });
     // A janela curta chega já em cache: mesmo componente, série menor.
     rerender(<PerformanceChart data={serie(5)} window="3m" onWindow={() => {}} />);
     expect(screen.getByRole("heading", { name: "Semana a semana" })).toBeInTheDocument();
+  });
+
+  it("as séries ligadas sobrevivem à troca de janela e a uma visita nova", () => {
+    const dados = serie(6, ["IBOV", "CDI", "COMPOSITE"]);
+    const { container, rerender, unmount } = render(
+      <PerformanceChart data={dados} window="all" onWindow={() => {}} />,
+    );
+    fireEvent.click(container.querySelector('button[data-code="CDI"]')!);
+    rerender(
+      <PerformanceChart
+        data={serie(5, ["IBOV", "CDI", "COMPOSITE"])}
+        window="3m"
+        onWindow={() => {}}
+      />,
+    );
+    expect(container.querySelector('path[data-code="CDI"]')).toBeNull();
+    unmount();
+    const outra = render(<PerformanceChart data={dados} window="all" onWindow={() => {}} />);
+    expect(outra.container.querySelector('path[data-code="CDI"]')).toBeNull();
+    expect(outra.container.querySelector('path[data-code="IBOV"]')).not.toBeNull();
+  });
+
+  it("diz quanto a carteira ficou contra a estratégia, em p.p.", () => {
+    const d = serie(6, ["COMPOSITE"]);
+    // estratégia sempre 1 p.p. abaixo da carteira
+    d.benchmarks![0].values = d.points!.map((p) => (p.twr_cumulative ?? 0) - 0.01);
+    render(<PerformanceChart data={d} window="all" onWindow={() => {}} />);
+    expect(screen.getByText("Contra sua estratégia").parentElement).toHaveTextContent("+1,0 p.p.");
   });
 
   it("com menos de quatro pontos, nenhuma linha: só a tabela e a frase", () => {
