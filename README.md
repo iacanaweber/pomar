@@ -204,6 +204,12 @@ Abaixo da curva, dois gráficos que leem a mesma série semanal, com a leitura c
 Os gráficos são desenhados na largura real da tela, não num desenho fixo esticado: no
 celular o texto continua do tamanho de texto.
 
+**Cada série tem cor e traço fixos**: ligar ou desligar uma comparação nunca repinta as
+outras. Nove séries não cabem em matizes que um daltônico separe, então a identidade vem
+de três canais juntos: a cor, o traço (sólido, tracejado, pontilhado, traço-ponto) e o
+nome escrito na ponta da linha. "Sua estratégia" usa o mesmo verde da carteira,
+tracejado, e vem sempre logo depois dela: é o plano ao lado da execução.
+
 ### Índices
 
 | Índice | Fonte |

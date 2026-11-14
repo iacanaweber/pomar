@@ -3,28 +3,19 @@ import type { PerformanceResponse } from "../types";
 import { declutter, monthTicks, niceTicks, shortWeek } from "../lib/chart";
 import { duracao, money, pct, signedMoney, signedPct } from "../lib/format";
 import { Plot, PointMark } from "./chart/Plot";
+import { lineCap, seriesRank, seriesStyle } from "./performance/series";
+import { SeriesSwatch } from "./performance/SeriesSwatch";
 import { WealthChart } from "./performance/WealthChart";
 import { WeeklyBars } from "./performance/WeeklyBars";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
-/** Quatro comparações por vez, no máximo.
+/** Quatro comparações por vez, no máximo, além da carteira.
  *
- *  Não é preferência estética: o validador de paleta (skill dataviz) mostra que nem
- *  quatro matizes sobrevivem a daltonismo quando as linhas podem se cruzar em qualquer
- *  ordem. Acima disso, cor deixa de identificar e o gráfico vira emaranhado. A ordem
- *  abaixo é FIXA por série — ligar ou desligar uma nunca repinta as outras. */
+ *  Não é mais pela paleta (cada série tem cor e traço fixos, em `performance/series.ts`):
+ *  é legibilidade. A área útil do gráfico no celular tem ~160px de altura, e cinco nomes
+ *  na ponta já ocupam 65px dela. */
 const MAX_SERIES = 4;
-
-/** Slots validados (adjacentes, claro e escuro) na ordem magenta → azul → laranja →
- *  verde-azulado. A carteira NÃO ocupa slot: ela usa o verde do app, porque é a
- *  identidade da tela e não mais uma categoria. */
-const SLOT_COLORS = ["var(--perf-1)", "var(--perf-2)", "var(--perf-3)", "var(--perf-4)"];
-
-/** Traço é a codificação SECUNDÁRIA obrigatória: com a separação sob daltonismo no piso,
- *  a identidade não pode descansar só na cor. Cada série ganha padrão próprio, e o rótulo
- *  na ponta direita fecha a leitura sem depender de hover. */
-const SLOT_DASH = ["0", "7 4", "2 3", "10 3 2 3"];
 
 /** Séries ligadas por padrão: a carteira, a estratégia do próprio usuário (o único
  *  comparável defensável) e as duas referências que ele reconhece. */
@@ -62,6 +53,8 @@ interface Serie {
   values: (number | null)[];
   color: string;
   dash: string;
+  /** Nome na ponta da linha. */
+  short: string;
   hero?: boolean;
   proxy?: string | null;
 }
@@ -91,33 +84,43 @@ export function PerformanceChart({
   const points = useMemo(() => data.points ?? [], [data.points]);
   const disponiveis = useMemo(() => data.benchmarks ?? [], [data.benchmarks]);
 
+  // A ordem é FIXA (estratégia logo depois da carteira), não a do servidor.
+  const ordenadas = useMemo(
+    () => [...disponiveis].sort((a, b) => seriesRank(a.code) - seriesRank(b.code)),
+    [disponiveis],
+  );
+
   const series: Serie[] = useMemo(() => {
     const carteira: Serie = {
       code: "PORTFOLIO",
       label: "Sua carteira",
       values: points.map((p) => p.twr_cumulative ?? null),
-      color: "var(--perf-hero)",
-      dash: "0",
+      ...seriesStyle("PORTFOLIO"),
       hero: true,
     };
-    const escolhidas = disponiveis
+    const escolhidas = ordenadas
       .filter((b) => on.includes(b.code))
       .slice(0, MAX_SERIES)
-      .map((b, i) => ({
+      .map((b) => ({
         code: b.code,
         label: b.label,
         values: b.values ?? [],
-        color: SLOT_COLORS[i],
-        dash: SLOT_DASH[i],
+        ...seriesStyle(b.code, b.label),
         proxy: b.proxy,
       }));
     return [carteira, ...escolhidas];
-  }, [points, disponiveis, on]);
+  }, [points, ordenadas, on]);
 
+  // O limite conta só o que o servidor mandou: um código salvo que não veio nesta janela
+  // (a estratégia sem metas, um índice sem série) não pode ocupar vaga.
+  const ligadas = on.filter((c) => disponiveis.some((b) => b.code === c));
+  const cheio = ligadas.length >= MAX_SERIES;
   const toggle = (code: string) =>
-    setOn((s) =>
-      s.includes(code) ? s.filter((c) => c !== code) : s.length >= MAX_SERIES ? s : [...s, code],
-    );
+    setOn((s) => {
+      if (s.includes(code)) return s.filter((c) => c !== code);
+      const validas = s.filter((c) => disponiveis.some((b) => b.code === c));
+      return validas.length >= MAX_SERIES ? s : [...validas, code];
+    });
 
   if (points.length === 0) {
     return (
@@ -232,7 +235,7 @@ export function PerformanceChart({
                   Math.max(2, Math.floor(w / 46)),
                 )
               }
-              marginRight={50}
+              marginRight={80}
               active={lido}
               onActive={setHover}
               ariaLabel={`Retorno acumulado: sua carteira ${signedPct(data.twr)} em ${points.length} semanas`}
@@ -243,21 +246,25 @@ export function PerformanceChart({
                 const pontas = series.map((s) => [...s.values].reverse().find((v) => v != null));
                 const ys = declutter(
                   pontas.map((v) => (v == null ? bottom : y(v))),
-                  13,
+                  14,
                   top + 4,
                   bottom,
                 );
+                // A carteira é pintada POR ÚLTIMO: é a linha da tela, e os índices não
+                // podem passar por cima dela.
+                const pintura = [...series].reverse();
                 return (
                   <>
-                    {series.map((s) => (
+                    {pintura.map((s) => (
                       <path
                         key={s.code}
+                        data-code={s.code}
                         d={linePath(s.values, x, y)}
                         fill="none"
                         stroke={s.color}
-                        strokeWidth={s.hero ? 3 : 2}
+                        strokeWidth={s.hero ? 3 : s.dash.startsWith("0 ") ? 2.5 : 2}
                         strokeDasharray={s.dash === "0" ? undefined : s.dash}
-                        strokeLinecap="round"
+                        strokeLinecap={lineCap(s.dash)}
                         strokeLinejoin="round"
                       />
                     ))}
@@ -272,16 +279,31 @@ export function PerformanceChart({
                         />
                       ) : null,
                     )}
+                    {/* O NOME na ponta, com a amostra do traço: o % mora na leitura. Um
+                        rótulo só com o número não dizia de quem era. */}
                     {series.map((s, k) =>
                       pontas[k] == null ? null : (
-                        <text
-                          key={s.code}
-                          x={right + 6}
-                          y={ys[k] + 4}
-                          className={`perf-label ${s.hero ? "perf-label-hero" : ""}`}
-                        >
-                          {signedPct(pontas[k])}
-                        </text>
+                        <g key={s.code}>
+                          <line
+                            x1={right + 4}
+                            x2={right + 14}
+                            y1={ys[k]}
+                            y2={ys[k]}
+                            stroke={s.color}
+                            strokeWidth={s.hero ? 3 : 2.5}
+                            strokeDasharray={
+                              s.dash === "0" ? undefined : s.dash.startsWith("0 ") ? "0 4" : "3 2"
+                            }
+                            strokeLinecap={lineCap(s.dash)}
+                          />
+                          <text
+                            x={right + 17}
+                            y={ys[k] + 4}
+                            className={`perf-label ${s.hero ? "perf-label-hero" : ""}`}
+                          >
+                            {s.short}
+                          </text>
+                        </g>
                       ),
                     )}
                     {lido != null &&
@@ -310,46 +332,39 @@ export function PerformanceChart({
               </span>
               {series.map((s) => (
                 <span key={s.code} className="perf-readout-item">
-                  <span
-                    className="perf-swatch"
-                    style={{ background: s.color }}
-                    aria-hidden="true"
-                  />
-                  {s.label} {signedPct(s.values[ativo])}
+                  <SeriesSwatch color={s.color} dash={s.dash} strong={s.hero} />
+                  {s.short} {signedPct(s.values[ativo])}
                 </span>
               ))}
             </p>
           </>
         )}
 
+        {/* Pílulas de ligar e desligar. A amostra é a da LINHA (cor + traço), e uma
+            série desligada já mostra como vai entrar — nunca cinza. */}
         <ul className="perf-legend">
           <li className="perf-legend-item perf-legend-hero">
-            <span
-              className="perf-swatch"
-              style={{ background: "var(--perf-hero)" }}
-              aria-hidden="true"
-            />
-            <span>Sua carteira (TWR)</span>
+            <SeriesSwatch {...seriesStyle("PORTFOLIO")} strong />
+            <span>Sua carteira</span>
           </li>
-          {disponiveis.map((b) => {
+          {ordenadas.map((b) => {
             const ligada = on.includes(b.code);
-            const slot = series.findIndex((s) => s.code === b.code);
-            const cheio = !ligada && on.length >= MAX_SERIES;
+            const bloqueada = !ligada && cheio;
+            const estilo = seriesStyle(b.code, b.label);
             return (
               <li key={b.code}>
                 <button
                   type="button"
                   className={`perf-legend-item ${ligada ? "perf-on" : ""}`}
                   aria-pressed={ligada}
-                  disabled={cheio}
-                  title={cheio ? `Máximo de ${MAX_SERIES} comparações` : b.source}
-                  onClick={() => toggle(b.code)}
+                  aria-disabled={bloqueada || undefined}
+                  data-code={b.code}
+                  onClick={() => !bloqueada && toggle(b.code)}
                 >
-                  <span
-                    className="perf-swatch"
-                    style={{ background: ligada && slot > 0 ? series[slot].color : "var(--muted)" }}
-                    aria-hidden="true"
-                  />
+                  {ligada && <Icon name="check" size={14} />}
+                  <span className={ligada ? "" : "perf-swatch-off"}>
+                    <SeriesSwatch color={estilo.color} dash={estilo.dash} />
+                  </span>
                   <span>{b.label}</span>
                   {b.proxy && <span className="muted perf-proxy">via {b.proxy}</span>}
                 </button>
@@ -357,6 +372,11 @@ export function PerformanceChart({
             );
           })}
         </ul>
+        {cheio && ordenadas.length > ligadas.length && (
+          <p className="muted perf-note">
+            Máximo de {MAX_SERIES} comparações: desligue uma para ligar outra.
+          </p>
+        )}
 
         {/* Os retângulos de hover do SVG deixaram de ser paradas de tabulação: eram uma
           POR SEMANA de histórico, anunciadas como botão, e nenhuma fazia nada ao ser

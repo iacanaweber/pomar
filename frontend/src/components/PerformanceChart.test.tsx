@@ -8,7 +8,7 @@ import { enteredSeries, weeklyFromCumulative } from "../lib/chart";
 type Point = NonNullable<PerformanceResponse["points"]>[number];
 
 /** Série semanal sintética: aporte de 1.000 por semana e o mercado somando 1%. */
-function serie(n: number): PerformanceResponse {
+function serie(n: number, indices: string[] = ["CDI"]): PerformanceResponse {
   const points: Point[] = [];
   let valor = 10_000;
   let acc = 0;
@@ -37,14 +37,12 @@ function serie(n: number): PerformanceResponse {
   const investido = 1_000 * (n - 1);
   return {
     points,
-    benchmarks: [
-      {
-        code: "CDI",
-        label: "CDI",
-        source: "BCB",
-        values: points.map((_, i) => 1.0025 ** i - 1),
-      },
-    ],
+    benchmarks: indices.map((code, k) => ({
+      code,
+      label: code === "COMPOSITE" ? "Sua estratégia" : code,
+      source: "teste",
+      values: points.map((_, i) => (1.0025 + k / 1000) ** i - 1),
+    })),
     composite_weights: {},
     twr: acc,
     current_value: fim,
@@ -110,6 +108,51 @@ describe("PerformanceChart", () => {
     expect(screen.queryAllByRole("img")).toHaveLength(0);
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByText(/No período o patrimônio variou/)).toBeInTheDocument();
+  });
+});
+
+describe("cores fixas por série", () => {
+  const cor = (c: HTMLElement, code: string) =>
+    c.querySelector(`path[data-code="${code}"]`)?.getAttribute("stroke");
+
+  it("desligar o CDI ou ligar o IPCA não repinta a estratégia nem o Ibovespa", () => {
+    const { container } = render(
+      <PerformanceChart
+        data={serie(6, ["IBOV", "CDI", "IPCA", "COMPOSITE"])}
+        window="all"
+        onWindow={() => {}}
+      />,
+    );
+    const antes = { est: cor(container, "COMPOSITE"), ibov: cor(container, "IBOV") };
+    expect(antes.est).toBe("var(--perf-hero)");
+    expect(antes.ibov).toBe("var(--perf-1)");
+    expect(cor(container, "CDI")).toBe("var(--perf-2)");
+
+    fireEvent.click(container.querySelector('button[data-code="CDI"]')!);
+    expect(cor(container, "CDI")).toBeUndefined();
+    expect(cor(container, "COMPOSITE")).toBe(antes.est);
+    expect(cor(container, "IBOV")).toBe(antes.ibov);
+
+    fireEvent.click(container.querySelector('button[data-code="IPCA"]')!);
+    expect(cor(container, "IPCA")).toBe("var(--perf-3)");
+    expect(cor(container, "COMPOSITE")).toBe(antes.est);
+    expect(cor(container, "IBOV")).toBe(antes.ibov);
+  });
+
+  it("a estratégia vem logo depois da carteira na legenda, e a carteira é pintada por cima", () => {
+    const { container } = render(
+      <PerformanceChart
+        data={serie(6, ["IBOV", "CDI", "COMPOSITE"])}
+        window="all"
+        onWindow={() => {}}
+      />,
+    );
+    const legenda = [...container.querySelectorAll(".perf-legend li")].map((li) =>
+      li.textContent?.trim(),
+    );
+    expect(legenda.slice(0, 2)).toEqual(["Sua carteira", "Sua estratégia"]);
+    const caminhos = [...container.querySelectorAll("path[data-code]")];
+    expect(caminhos[caminhos.length - 1].getAttribute("data-code")).toBe("PORTFOLIO");
   });
 });
 

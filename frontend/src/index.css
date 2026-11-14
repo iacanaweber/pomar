@@ -209,14 +209,18 @@
      significam atenção e erro, e cor de estado nunca vira cor de série. */
   --viz-rf: #b5347e;
   /* Curva de rendimento. A carteira usa o verde do app (é a identidade da tela, não uma
-     categoria); os quatro slots de comparação são fixos por série e validados nos dois
-     modos. Nem quatro matizes sobrevivem a daltonismo com linhas que se cruzam, então o
-     traço e o rótulo na ponta carregam a identidade junto com a cor. */
+     categoria). Cada índice tem cor E traço fixos (components/performance/series.ts):
+     seis matizes para nove séries não sobrevivem a daltonismo com linhas que se cruzam,
+     então o traço e o nome na ponta carregam a identidade junto com a cor. 5 e 6 são o
+     violeta e o amarelo da paleta do skill dataviz; o amarelo fica abaixo de 3:1 no
+     claro e por isso nunca aparece sem o nome escrito ao lado. */
   --perf-hero: #17462a;
   --perf-1: #b5347e;
   --perf-2: #2a78d6;
   --perf-3: #eb6834;
   --perf-4: #0f9490;
+  --perf-5: #6250d6;
+  --perf-6: #eda100;
 }
 
 /* Dark mode: escolha manual ([data-theme="dark"]) ou preferência do sistema. */
@@ -270,6 +274,8 @@
   --perf-2: #3987e5;
   --perf-3: #d95926;
   --perf-4: #17a8a3;
+  --perf-5: #9085e9;
+  --perf-6: #c98500;
 }
 
 * {
@@ -1549,7 +1555,7 @@ select {
   background: var(--green-light);
 }
 .seg-btn:hover:not(.seg-on),
-.perf-legend-item:hover:not(:disabled):not(.perf-on),
+.perf-legend-item:hover:not([aria-disabled="true"]):not(.perf-on):not(.perf-legend-hero),
 .class-chip:hover:not(.class-chip-on),
 .card-head:not(.card-head-static):hover {
   background: var(--hover);
@@ -1561,7 +1567,7 @@ select {
 .primary:active:not(:disabled),
 .btn-secondary:active,
 .seg-btn:active,
-.perf-legend-item:active:not(:disabled),
+.perf-legend-item:active:not([aria-disabled="true"]):not(.perf-legend-hero),
 .class-chip:active,
 .legend-item:active,
 .tab:active,
@@ -2857,10 +2863,10 @@ select {
   stroke-dasharray: 2 3;
   opacity: 0.6;
 }
+/* Nome da série na ponta da linha: texto na tinta do texto, nunca na cor da série. */
 .perf-label {
-  font-size: var(--fs-11);
-  fill: var(--muted);
-  font-variant-numeric: tabular-nums;
+  font-size: var(--fs-12);
+  fill: var(--ink);
 }
 .perf-label-hero {
   fill: var(--ink);
@@ -3042,18 +3048,31 @@ select {
   color: var(--muted);
   cursor: pointer;
 }
-.perf-legend-item:disabled {
-  opacity: 0.45;
+/* No limite de comparações: continua focável e anunciado (aria-disabled), e o motivo
+   aparece escrito embaixo — o `title` de antes não existia no toque. */
+.perf-legend-item[aria-disabled="true"] {
+  opacity: 0.5;
   cursor: not-allowed;
 }
 .perf-on {
   color: var(--ink);
   background: var(--chip-bg);
 }
+/* A carteira está sempre na tela: rótulo, não botão. */
 .perf-legend-hero {
   color: var(--ink);
   font-weight: 700;
   cursor: default;
+  background: transparent;
+  padding-left: 2px;
+}
+.perf-swatch-line {
+  display: block;
+  flex-shrink: 0;
+}
+.perf-swatch-off {
+  display: inline-flex;
+  opacity: 0.4;
 }
 .perf-swatch {
   width: 12px;
