@@ -101,7 +101,7 @@ export function PlanPage() {
               }}
             />
           )}
-          <PaceCard ritmo={pace.data} compact />
+          <PaceCard ritmo={pace.data} />
         </aside>
 
         <div className="plan-main">

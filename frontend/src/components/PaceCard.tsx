@@ -20,8 +20,8 @@ export function PaceCard({
   compact = false,
 }: {
   ritmo: ContributionPace | undefined;
-  /** Sem as barras: no Plantar o card fica entre o diagnóstico e o formulário, e no
-   *  celular empurrava a ação principal da tela para baixo. */
+  /** Sem as barras. Ninguém usa hoje: o Plantar chegou a usar, e o usuário quis as
+   *  barras de volta lá também. */
   compact?: boolean;
 }) {
   const [hover, setHover] = useState<number | null>(null);
