@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import type { PerformanceResponse } from "../types";
+import { declutter, monthTicks, niceTicks } from "../lib/chart";
 import { duracao, money, pct, signedMoney, signedPct } from "../lib/format";
+import { Plot, PointMark } from "./chart/Plot";
 import { Icon } from "./Icon";
 import { Tooltip } from "./Tooltip";
 
@@ -29,9 +31,28 @@ const DEFAULT_ON = ["COMPOSITE", "IBOV", "CDI"];
 const WINDOWS = [
   { key: "3m", label: "3 meses" },
   { key: "6m", label: "6 meses" },
-  { key: "12m", label: "12 meses" },
+  { key: "12m", label: "1 ano" },
   { key: "all", label: "Tudo" },
 ] as const;
+
+/** Caminho de uma série com lacunas: o traço PARA no buraco, não interpola. */
+function linePath(
+  values: (number | null)[],
+  x: (i: number) => number,
+  y: (v: number) => number,
+): string {
+  let d = "";
+  let aberto = false;
+  values.forEach((v, i) => {
+    if (v == null) {
+      aberto = false;
+      return;
+    }
+    d += `${aberto ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
+    aberto = true;
+  });
+  return d.trim();
+}
 
 const shortWeek = (weekEnd: string) => {
   const [, m, d] = weekEnd.split("-");
@@ -123,40 +144,14 @@ export function PerformanceChart({
   const notaEstimada = notaRfEstimada(points);
   const estimadoNoFim = points[points.length - 1]?.rf_estimated ?? null;
 
+  // Zero sempre no domínio: acima dele é ganho, e é a única linha com significado próprio.
   const todos = series.flatMap((s) => s.values.filter((v): v is number => v != null));
   const min = Math.min(0, ...todos);
-  const max = Math.max(0, ...todos);
-  const span = max - min || 0.02;
-  const pad = span * 0.12;
-  const y0 = min - pad;
-  const y1 = max + pad;
+  const max = Math.max(0, ...todos, min + 0.01);
+  const yTicks = niceTicks(min, max, 4);
+  const passoY = yTicks.length > 1 ? yTicks[1] - yTicks[0] : 0.01;
+  const yFormat = (v: number) => signedPct(v, passoY >= 0.01 ? 0 : 1);
 
-  const W = 640;
-  const H = 260;
-  const ML = 8;
-  const MR = 64; // espaço do rótulo direto na ponta
-  const MT = 12;
-  const MB = 26;
-
-  const x = (i: number) =>
-    ML + (points.length <= 1 ? 0 : (i / (points.length - 1)) * (W - ML - MR));
-  const y = (v: number) => MT + (1 - (v - y0) / (y1 - y0)) * (H - MT - MB);
-
-  const path = (values: (number | null)[]) => {
-    let d = "";
-    let aberto = false;
-    values.forEach((v, i) => {
-      if (v == null) {
-        aberto = false; // lacuna: o traço PARA, não interpola
-        return;
-      }
-      d += `${aberto ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)} `;
-      aberto = true;
-    });
-    return d.trim();
-  };
-
-  const zeroY = y(0);
   const ativo = hover ?? points.length - 1;
 
   return (
@@ -252,89 +247,92 @@ export function PerformanceChart({
         <PerformanceTable data={data} series={series} />
       ) : (
         <>
-          <div className="perf-plot">
-            <svg
-              viewBox={`0 0 ${W} ${H}`}
-              className="perf-svg"
-              role="img"
-              aria-label={`Retorno acumulado: sua carteira ${signedPct(data.twr)} em ${points.length} semanas`}
-              onMouseLeave={() => setHover(null)}
-            >
-              {/* zero é a única linha de grade que carrega significado: acima dela é ganho */}
-              <line x1={ML} x2={W - MR} y1={zeroY} y2={zeroY} className="perf-zero" />
-              {series.map((s) => (
-                <path
-                  key={s.code}
-                  d={path(s.values)}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth={s.hero ? 3 : 2}
-                  strokeDasharray={s.dash === "0" ? undefined : s.dash}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ))}
-              {/* rótulo direto na ponta: identidade sem depender de cor nem de hover */}
-              {series.map((s) => {
-                const ultimo = [...s.values].reverse().find((v) => v != null);
-                if (ultimo == null) return null;
-                return (
-                  <text
-                    key={s.code}
-                    x={W - MR + 6}
-                    y={y(ultimo) + 4}
-                    className={`perf-label ${s.hero ? "perf-label-hero" : ""}`}
-                  >
-                    {signedPct(ultimo)}
-                  </text>
-                );
-              })}
-              {/* alvo de toque por ponto, bem maior que a marca */}
-              {points.map((p, i) => (
-                <rect
-                  key={p.week_of}
-                  x={x(i) - 12}
-                  y={0}
-                  width={24}
-                  height={H}
-                  fill="transparent"
-                  onMouseEnter={() => setHover(i)}
-                  aria-hidden="true"
-                />
-              ))}
-              {hover != null && (
-                <line x1={x(hover)} x2={x(hover)} y1={MT} y2={H - MB} className="perf-crosshair" />
-              )}
-              {points.map((p, i) =>
-                p.late ? (
-                  // captura fora da janela do domingo: marcada, para o gráfico não mentir
-                  // sobre a data do dado
-                  <circle key={p.week_of} cx={x(i)} cy={H - MB + 8} r={2.5} className="perf-late" />
-                ) : null,
-              )}
-              {points.map((p, i) =>
-                p.rf_estimated != null ? (
-                  // renda fixa projetada até o domingo: o ponto tem um pedaço estimado
-                  <circle
-                    key={`${p.week_of}-est`}
-                    cx={x(i)}
-                    cy={H - MB + 7}
-                    r={3.5}
-                    className="perf-est"
-                  />
-                ) : null,
-              )}
-              <text x={ML} y={H - 6} className="perf-axis">
-                {shortWeek(points[0].week_end)}
-              </text>
-              <text x={W - MR} y={H - 6} textAnchor="end" className="perf-axis">
-                {shortWeek(points[points.length - 1].week_end)}
-              </text>
-            </svg>
-          </div>
+          <Plot
+            n={points.length}
+            yTicks={yTicks}
+            yFormat={yFormat}
+            xTicks={(w) =>
+              monthTicks(
+                points.map((p) => p.week_end),
+                Math.max(2, Math.floor(w / 46)),
+              )
+            }
+            marginRight={50}
+            active={hover}
+            onActive={setHover}
+            ariaLabel={`Retorno acumulado: sua carteira ${signedPct(data.twr)} em ${points.length} semanas`}
+          >
+            {({ x, y, right, top, bottom }) => {
+              // Rótulo direto na ponta: identidade sem depender de cor nem de hover. Duas
+              // séries que terminam juntas não podem escrever uma por cima da outra.
+              const pontas = series.map((s) => [...s.values].reverse().find((v) => v != null));
+              const ys = declutter(
+                pontas.map((v) => (v == null ? bottom : y(v))),
+                13,
+                top + 4,
+                bottom,
+              );
+              return (
+                <>
+                  {series.map((s) => (
+                    <path
+                      key={s.code}
+                      d={linePath(s.values, x, y)}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth={s.hero ? 3 : 2}
+                      strokeDasharray={s.dash === "0" ? undefined : s.dash}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  ))}
+                  {points.map((p, i) =>
+                    p.twr_cumulative != null ? (
+                      <PointMark
+                        key={p.week_of}
+                        cx={x(i)}
+                        cy={y(p.twr_cumulative)}
+                        late={p.late}
+                        estimated={p.rf_estimated != null}
+                      />
+                    ) : null,
+                  )}
+                  {series.map((s, k) =>
+                    pontas[k] == null ? null : (
+                      <text
+                        key={s.code}
+                        x={right + 6}
+                        y={ys[k] + 4}
+                        className={`perf-label ${s.hero ? "perf-label-hero" : ""}`}
+                      >
+                        {signedPct(pontas[k])}
+                      </text>
+                    ),
+                  )}
+                  {hover != null &&
+                    series.map((s) => {
+                      const v = s.values[hover];
+                      return v == null ? null : (
+                        <circle
+                          key={s.code}
+                          cx={x(hover)}
+                          cy={y(v)}
+                          r={s.hero ? 4.5 : 3.5}
+                          fill={s.color}
+                          className="chart-dot"
+                        />
+                      );
+                    })}
+                </>
+              );
+            }}
+          </Plot>
 
           <p className="perf-readout">
-            Semana de <strong>{shortWeek(points[ativo].week_end)}</strong>:{" "}
+            {/* Num span só: solto no flex, o ":" virava item próprio, longe da data. */}
+            <span>
+              Semana de <strong>{shortWeek(points[ativo].week_end)}</strong>:
+            </span>
             {series.map((s) => (
               <span key={s.code} className="perf-readout-item">
                 <span className="perf-swatch" style={{ background: s.color }} aria-hidden="true" />

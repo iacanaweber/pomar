@@ -23,6 +23,19 @@ export function signedMoney(value: number, currency = "BRL"): string {
   return `${sign}${money(Math.abs(value), currency)}`;
 }
 
+/** Dinheiro curto para eixo e rótulo de gráfico: "R$ 950", "R$ 9,5 mil", "R$ 45 mil",
+ *  "R$ 2,71 mi". Espaços não-quebráveis, como no `money`, para o rótulo nunca partir. */
+export function moneyCompact(value: number): string {
+  const sinal = value < 0 ? "−" : "";
+  const v = Math.abs(value);
+  const corta = (n: number, digits: number) => num(n, digits).replace(/,?0+$/, "");
+  let corpo: string;
+  if (v >= 1_000_000) corpo = `${corta(v / 1_000_000, 2)}\u00a0mi`;
+  else if (v >= 1_000) corpo = `${corta(v / 1_000, v < 10_000 ? 1 : 0)}\u00a0mil`;
+  else corpo = String(Math.round(v));
+  return `${sinal}R$\u00a0${corpo}`;
+}
+
 /** FRAÇÃO (0..1) -> "12,3%". Para valor já em pontos percentuais, use `pctPts`.
  *  Devolvia ponto decimal até 2026-08 — daí as sete cópias locais que faziam
  *  `.replace(".", ",")` à mão e a frase "R$ 32,45 · DY 8.7% · teto R$ 35,10". */

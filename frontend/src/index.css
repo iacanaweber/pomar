@@ -2770,6 +2770,11 @@ select {
 .perf-window {
   margin: 0;
 }
+/* Quatro janelas num card de 296px: o padding padrão do .seg-btn empurrava "Tudo" para
+   fora, atrás de uma rolagem que ninguém descobre. */
+.perf-window .seg-btn {
+  padding: 9px 4px;
+}
 
 /* Os dois retornos lado a lado: são perguntas diferentes, não duas versões do mesmo. */
 .perf-stats {
@@ -2803,19 +2808,48 @@ select {
   color: var(--danger);
 }
 
-.perf-plot {
-  overflow-x: auto;
-}
-.perf-svg {
+/* Moldura dos gráficos (components/chart/Plot.tsx): desenhada na largura medida, sem
+   viewBox esticado. `touch-action` no contêiner e na área de captura: o gesto vertical
+   continua rolando a página; o horizontal lê o gráfico. */
+.chart {
   width: 100%;
-  min-width: 320px;
-  height: auto;
-  display: block;
+  touch-action: pan-y;
 }
-/* grade recessiva: só o zero, que é a única linha com significado */
-.perf-zero {
+.chart svg {
+  display: block;
+  overflow: visible;
+}
+.chart-capture {
+  fill: transparent;
+  touch-action: pan-y;
+}
+/* grade recessiva; o zero um degrau acima, porque é a linha que carrega significado */
+.chart-grid {
   stroke: var(--line);
   stroke-width: 1;
+  opacity: 0.55;
+}
+.chart-zero {
+  stroke: var(--muted);
+  stroke-width: 1;
+  opacity: 0.7;
+}
+.chart-tick {
+  font-size: var(--fs-11);
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+/* O rótulo do eixo Y mora dentro da área e pode cair sobre uma linha: o halo na cor do
+   card o mantém legível sem caixa de fundo. */
+.chart-tick-y {
+  paint-order: stroke;
+  stroke: var(--card);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.chart-dot {
+  stroke: var(--card);
+  stroke-width: 1.5;
 }
 .perf-crosshair {
   stroke: var(--muted);
@@ -2831,10 +2865,6 @@ select {
 .perf-label-hero {
   fill: var(--ink);
   font-weight: 700;
-}
-.perf-axis {
-  font-size: var(--fs-11);
-  fill: var(--muted);
 }
 .perf-late {
   fill: var(--warn-ink);
@@ -2951,7 +2981,7 @@ select {
     justify-content: space-between;
   }
   .perf-window {
-    max-width: 340px;
+    flex: none;
   }
 }
 

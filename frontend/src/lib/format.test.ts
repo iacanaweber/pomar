@@ -5,6 +5,7 @@ import {
   isoToBR,
   monthBR,
   money,
+  moneyCompact,
   num,
   parseBRL,
   pct,
@@ -135,5 +136,18 @@ describe("signedMoney", () => {
     expect(signedMoney(1234.56)).toBe("+R$\u00a01.234,56");
     expect(signedMoney(-80)).toBe("−R$\u00a080,00");
     expect(signedMoney(0)).toBe("R$\u00a00,00");
+  });
+});
+
+describe("moneyCompact", () => {
+  it("encurta para eixo de gráfico, sem zero à toa", () => {
+    expect(moneyCompact(950)).toBe("R$\u00a0950");
+    expect(moneyCompact(9_500)).toBe("R$\u00a09,5\u00a0mil");
+    expect(moneyCompact(9_000)).toBe("R$\u00a09\u00a0mil");
+    expect(moneyCompact(45_358.62)).toBe("R$\u00a045\u00a0mil");
+    expect(moneyCompact(2_707_640)).toBe("R$\u00a02,71\u00a0mi");
+    expect(moneyCompact(3_000_000)).toBe("R$\u00a03\u00a0mi");
+    expect(moneyCompact(0)).toBe("R$\u00a00");
+    expect(moneyCompact(-1_200)).toBe("−R$\u00a01,2\u00a0mil");
   });
 });
