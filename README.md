@@ -260,8 +260,8 @@ ela está atrasada.
 
 ## Projeção
 
-A aba **Carteira → Projeção** projeta o patrimônio em 1, 5, 10, 20 e 30 anos, sempre em
-**reais de hoje**: o aporte sobe com a inflação e a taxa é o retorno ACIMA dela. Um número
+A aba **Carteira → Projeção** projeta o patrimônio no prazo escolhido (1, 5, 10, 20 ou 30
+anos; até 5 anos o gráfico anda mês a mês, depois ano a ano), sempre em **reais de hoje**: o aporte sobe com a inflação e a taxa é o retorno ACIMA dela. Um número
 nominal de 30 anos parece riqueza e não é.
 
 - **Taxas fixas e baixas: 2%, 3,5% e 5% ao ano reais.** Nunca o rendimento realizado da

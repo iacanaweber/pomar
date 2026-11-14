@@ -10,8 +10,13 @@ import {
   contributed,
   defaultContribution,
   extraFor,
+  horizonLabel,
+  horizonMonths,
+  horizonRows,
+  horizonTicks,
+  projectValue,
+  stepMonths,
   sustainableIncome,
-  yearlySeries,
 } from "../lib/projection";
 import { Plot } from "./chart/Plot";
 import { Tooltip } from "./Tooltip";
@@ -25,7 +30,7 @@ const campo = (v: number) =>
 
 const EXTRA = 500;
 
-/** Projeção do patrimônio em 1, 5, 10, 20 e 30 anos, em R$ de hoje.
+/** Projeção do patrimônio no prazo escolhido (1 a 30 anos), em R$ de hoje.
  *
  *  Três faixas FIXAS de retorno real, nunca o rendimento realizado (lib/projection). O
  *  aporte parte do ritmo medido e pode ser trocado para ver o "e se" — sem salvar: é
@@ -46,23 +51,32 @@ export function ProjectionView({
   // null = seguir o padrão; o padrão chega depois da busca e não pode ficar congelado.
   const [texto, setTexto] = useState<string | null>(null);
   const [r, setR] = useState<number>(DEFAULT_RATE);
+  const [anos, setAnos] = useState<number>(MAX_YEARS);
   const [hover, setHover] = useState<number | null>(null);
 
   const digitado = texto == null ? padrao.amount : texto.trim() === "" ? 0 : parseBRL(texto);
   const invalido = !(Number.isFinite(digitado) && digitado >= 0);
   const aporte = invalido ? padrao.amount : digitado;
 
-  const series = REAL_RATES.map((rate) => ({ rate, values: yearlySeries(total, aporte, rate) }));
+  // Um ponto por mês até 5 anos, por ano depois; o índice do gráfico é a posição aqui.
+  const meses = horizonMonths(anos);
+  const passo = stepMonths(anos);
+  const idx = (m: number) => m / passo;
+  const fim = meses.length - 1;
+  const series = REAL_RATES.map((rate) => ({
+    rate,
+    values: meses.map((m) => projectValue(total, aporte, rate, m)),
+  }));
   const escolhida = series.find((s) => s.rate === r) ?? series[1];
   const baixa = series[0].values;
   const alta = series[series.length - 1].values;
-  const aportes = Array.from({ length: MAX_YEARS + 1 }, (_, k) =>
-    contributed(total, aporte, 12 * k),
-  );
+  const aportes = meses.map((m) => contributed(total, aporte, m));
 
   const hoje = new Date();
-  const mes = String(hoje.getMonth() + 1).padStart(2, "0");
-  const quando = (anos: number) => monthBR(`${hoje.getFullYear() + anos}-${mes}`);
+  const quando = (m: number) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() + m, 1);
+    return monthBR(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  };
 
   if (total <= 0 && aporte <= 0) {
     return (
@@ -73,9 +87,13 @@ export function ProjectionView({
     );
   }
 
-  const ativo = hover ?? MAX_YEARS;
-  const yTicks = niceTicks(0, alta[MAX_YEARS], 4);
-  const v30 = escolhida.values[MAX_YEARS];
+  // Trocar para um prazo menor com a leitura no fim deixaria o índice além da série.
+  const lido = hover != null && hover <= fim ? hover : null;
+  const ativo = lido ?? fim;
+  const mesAtivo = meses[ativo];
+  const yTicks = niceTicks(0, alta[fim], 4);
+  const vFim = escolhida.values[fim];
+  const prazo = horizonLabel(12 * anos);
 
   return (
     <section className="card perf proj">
@@ -134,23 +152,48 @@ export function ProjectionView({
           </div>
           <span className="muted fine-print">ao ano acima da inflação</span>
         </div>
+        <div className="proj-rate">
+          <div className="seg flush" role="group" aria-label="Prazo, em anos">
+            {HORIZON_YEARS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                aria-pressed={anos === a}
+                className={`seg-btn ${anos === a ? "seg-on" : ""}`}
+                onClick={() => setAnos(a)}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+          <span className="muted fine-print">anos de prazo</span>
+        </div>
       </div>
 
       <Plot
-        n={MAX_YEARS + 1}
+        n={meses.length}
         yTicks={yTicks}
         yFormat={moneyCompact}
         xTicks={() =>
-          [0, 5, 10, 20, 30].map((i) => ({
-            i,
-            label: i === 0 ? "hoje" : i === MAX_YEARS ? "30 anos" : String(i),
+          horizonTicks(anos).map((m, k, todos) => ({
+            i: idx(m),
+            label:
+              m === 0
+                ? "hoje"
+                : anos === 1
+                  ? m === 12
+                    ? "1 ano"
+                    : `${m}m`
+                  : k === todos.length - 1
+                    ? `${m / 12} anos`
+                    : String(m / 12),
           }))
         }
         marginRight={66}
-        active={hover}
+        active={lido}
         onActive={setHover}
-        ariaLabel={`Projeção a ${taxa(r)} real: ${moneyCompact(v30)} em 30 anos, dos quais ${moneyCompact(
-          aportes[MAX_YEARS],
+        ariaLabel={`Projeção a ${taxa(r)} real: ${moneyCompact(vFim)} em ${prazo}, dos quais ${moneyCompact(
+          aportes[fim],
         )} de aportes`}
       >
         {({ x, y, right, top, bottom }) => {
@@ -162,7 +205,7 @@ export function ProjectionView({
             .map(([k, v]) => `L${x(k).toFixed(1)},${y(v).toFixed(1)}`)
             .join(" ")} Z`;
           // Rótulos da ponta: as três faixas e o que saiu do bolso.
-          const pontas = [...series.map((s) => s.values[MAX_YEARS]), aportes[MAX_YEARS]];
+          const pontas = [...series.map((s) => s.values[fim]), aportes[fim]];
           const ys = declutter(
             pontas.map((v) => y(v)),
             13,
@@ -180,8 +223,14 @@ export function ProjectionView({
                   className={s.rate === r ? "proj-line-on" : "proj-line"}
                 />
               ))}
-              {HORIZON_YEARS.map((k) => (
-                <circle key={k} cx={x(k)} cy={y(escolhida.values[k])} r={3} className="proj-mark" />
+              {horizonRows(anos).map((m) => (
+                <circle
+                  key={m}
+                  cx={x(idx(m))}
+                  cy={y(escolhida.values[idx(m)])}
+                  r={3}
+                  className="proj-mark"
+                />
               ))}
               {pontas.map((v, k) => (
                 <text
@@ -195,18 +244,18 @@ export function ProjectionView({
                   {moneyCompact(v)}
                 </text>
               ))}
-              {hover != null && (
+              {lido != null && (
                 <>
                   <circle
-                    cx={x(hover)}
-                    cy={y(aportes[hover])}
+                    cx={x(lido)}
+                    cy={y(aportes[lido])}
                     r={3.5}
                     fill="var(--perf-entered)"
                     className="chart-dot"
                   />
                   <circle
-                    cx={x(hover)}
-                    cy={y(escolhida.values[hover])}
+                    cx={x(lido)}
+                    cy={y(escolhida.values[lido])}
                     r={4.5}
                     fill="var(--perf-hero)"
                     className="chart-dot"
@@ -220,12 +269,11 @@ export function ProjectionView({
 
       <p className="perf-readout">
         <span>
-          {ativo === 0 ? (
+          {mesAtivo === 0 ? (
             <>Hoje:</>
           ) : (
             <>
-              Em <strong>{ativo === 1 ? "1 ano" : `${ativo} anos`}</strong> (
-              {hoje.getFullYear() + ativo}):
+              Em <strong>{horizonLabel(mesAtivo)}</strong> ({quando(mesAtivo)}):
             </>
           )}
         </span>
@@ -261,22 +309,25 @@ export function ProjectionView({
             </tr>
           </thead>
           <tbody>
-            {HORIZON_YEARS.map((k) => (
-              <tr key={k}>
-                <th scope="row">
-                  {k === 1 ? "1 ano" : `${k} anos`}
-                  <span className="muted proj-sub">{quando(k)}</span>
-                </th>
-                <td>{moneyCompact(aportes[k])}</td>
-                <td>
-                  <strong>{moneyCompact(escolhida.values[k])}</strong>
-                  <span className="muted proj-sub">
-                    {moneyCompact(baixa[k])} a {moneyCompact(alta[k])}
-                  </span>
-                </td>
-                <td>{moneyCompact(sustainableIncome(escolhida.values[k], floor))}</td>
-              </tr>
-            ))}
+            {horizonRows(anos).map((m) => {
+              const k = idx(m);
+              return (
+                <tr key={m}>
+                  <th scope="row">
+                    {horizonLabel(m)}
+                    <span className="muted proj-sub">{quando(m)}</span>
+                  </th>
+                  <td>{moneyCompact(aportes[k])}</td>
+                  <td>
+                    <strong>{moneyCompact(escolhida.values[k])}</strong>
+                    <span className="muted proj-sub">
+                      {moneyCompact(baixa[k])} a {moneyCompact(alta[k])}
+                    </span>
+                  </td>
+                  <td>{moneyCompact(sustainableIncome(escolhida.values[k], floor))}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -284,9 +335,8 @@ export function ProjectionView({
       {/* A alavanca: o aporte está na mão de quem aporta; o retorno, não. */}
       <p className="flush">
         Aportar <strong>{moneyCompact(EXTRA)}</strong> a mais por mês soma ≈{" "}
-        <strong>{moneyCompact(extraFor(EXTRA, r, 12 * MAX_YEARS))}</strong> em 30 anos, a {taxa(r)}{" "}
-        real. Dos {moneyCompact(v30)} projetados, {moneyCompact(aportes[MAX_YEARS])} saem do seu
-        bolso.
+        <strong>{moneyCompact(extraFor(EXTRA, r, 12 * anos))}</strong> em {prazo}, a {taxa(r)} real.
+        Dos {moneyCompact(vFim)} projetados, {moneyCompact(aportes[fim])} saem do seu bolso.
       </p>
 
       <ul className="muted fine-print proj-notes">

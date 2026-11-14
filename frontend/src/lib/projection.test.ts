@@ -5,10 +5,13 @@ import {
   contributed,
   defaultContribution,
   extraFor,
+  horizonLabel,
+  horizonMonths,
+  horizonRows,
+  horizonTicks,
   monthlyRate,
   projectValue,
   sustainableIncome,
-  yearlySeries,
 } from "./projection";
 
 /** Laço mês a mês, a definição que a forma fechada tem de reproduzir. */
@@ -62,12 +65,38 @@ describe("projectValue", () => {
   });
 });
 
-describe("yearlySeries", () => {
-  it("começa no patrimônio de hoje e tem um ponto por ano", () => {
-    const s = yearlySeries(46_000, 4_000, 0.035);
-    expect(s).toHaveLength(31);
-    expect(s[0]).toBe(46_000);
-    expect(s[30]).toBe(projectValue(46_000, 4_000, 0.035, 360));
+const ultimo = (xs: number[]) => xs[xs.length - 1];
+
+describe("prazo", () => {
+  it("mensal até 5 anos, anual depois", () => {
+    expect(horizonMonths(1)).toHaveLength(13);
+    expect(horizonMonths(5)).toHaveLength(61);
+    expect(horizonMonths(10)).toEqual(Array.from({ length: 11 }, (_, k) => 12 * k));
+    expect(ultimo(horizonMonths(30))).toBe(360);
+  });
+
+  it("as linhas da tabela cabem no prazo e terminam nele", () => {
+    expect(horizonRows(1)).toEqual([3, 6, 12]);
+    expect(horizonRows(5)).toEqual([12, 24, 36, 60]);
+    expect(horizonRows(10)).toEqual([12, 60, 120]);
+    expect(horizonRows(20)).toEqual([12, 60, 120, 240]);
+    expect(horizonRows(30)).toEqual([12, 60, 120, 240, 360]);
+    for (const a of [1, 5, 10, 20, 30]) {
+      expect(ultimo(horizonRows(a))).toBe(12 * a);
+      expect(horizonTicks(a)[0]).toBe(0);
+      expect(ultimo(horizonTicks(a))).toBe(12 * a);
+      // todo tick e toda linha caem num ponto do gráfico
+      const pontos = new Set(horizonMonths(a));
+      for (const m of [...horizonRows(a), ...horizonTicks(a)]) expect(pontos.has(m)).toBe(true);
+    }
+  });
+
+  it("fala o prazo como gente", () => {
+    expect(horizonLabel(0)).toBe("hoje");
+    expect(horizonLabel(7)).toBe("7 meses");
+    expect(horizonLabel(12)).toBe("1 ano");
+    expect(horizonLabel(13)).toBe("1 ano e 1 mês");
+    expect(horizonLabel(27)).toBe("2 anos e 3 meses");
   });
 });
 

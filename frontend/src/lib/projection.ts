@@ -18,6 +18,7 @@ export const DEFAULT_RATE = 0.035;
  *  há estudo brasileiro verificável; é régua, não garantia. */
 export const WITHDRAWAL_RATE = 0.035;
 
+/** Prazos que a tela oferece, em anos. */
 export const HORIZON_YEARS = [1, 5, 10, 20, 30] as const;
 export const MAX_YEARS = 30;
 
@@ -43,9 +44,42 @@ export function contributed(p0: number, aporte: number, meses: number): number {
   return cents(p0 + aporte * meses);
 }
 
-/** Um ponto por ano, de hoje (0) até `anos`. */
-export function yearlySeries(p0: number, aporte: number, annual: number, anos = MAX_YEARS) {
-  return Array.from({ length: anos + 1 }, (_, k) => projectValue(p0, aporte, annual, 12 * k));
+/** Passo do gráfico em meses: mensal até 5 anos (em 1 ano, dois pontos anuais não
+ *  desenham nada), anual depois (360 pontos mensais só pesariam a leitura pelo dedo). */
+export function stepMonths(anos: number): number {
+  return anos <= 5 ? 1 : 12;
+}
+
+/** Os meses do eixo X, de hoje (0) até `anos`, no passo do prazo. */
+export function horizonMonths(anos: number): number[] {
+  const passo = stepMonths(anos);
+  return Array.from({ length: (12 * anos) / passo + 1 }, (_, k) => k * passo);
+}
+
+/** As linhas da tabela (e os pontos marcados no gráfico), em meses, para cada prazo. */
+export function horizonRows(anos: number): number[] {
+  if (anos <= 1) return [3, 6, 12];
+  if (anos <= 5) return [12, 24, 36, 12 * anos];
+  return [12, 60, 120, 240, 360].filter((m) => m <= 12 * anos);
+}
+
+/** Os ticks do eixo X, em meses: quatro ou cinco por prazo, sempre com hoje e o fim. */
+export function horizonTicks(anos: number): number[] {
+  if (anos <= 1) return [0, 3, 6, 9, 12];
+  if (anos <= 5) return Array.from({ length: anos + 1 }, (_, k) => 12 * k);
+  if (anos <= 10) return [0, 24, 48, 72, 96, 120];
+  if (anos <= 20) return [0, 60, 120, 180, 240];
+  return [0, 60, 120, 240, 360];
+}
+
+/** "3 meses", "1 ano", "2 anos e 3 meses". */
+export function horizonLabel(meses: number): string {
+  const a = Math.floor(meses / 12);
+  const m = meses % 12;
+  const anos = a === 0 ? "" : a === 1 ? "1 ano" : `${a} anos`;
+  const ms = m === 0 ? "" : m === 1 ? "1 mês" : `${m} meses`;
+  if (!anos && !ms) return "hoje";
+  return anos && ms ? `${anos} e ${ms}` : anos || ms;
 }
 
 /** Renda mensal que o patrimônio sustenta, a `WITHDRAWAL_RATE` ao ano, SEM a reserva:
