@@ -3,6 +3,11 @@
 *.env
 !.env.example
 
+# Previdência: extratos e o que se captura deles têm CPF, nome e saldos. O repositório é
+# público; só o guia de captura (previdencia/README.md) é rastreado.
+previdencia/extratos/
+previdencia/dados/
+
 # Persistência local (SQLite)
 *.db
 *.db-wal
