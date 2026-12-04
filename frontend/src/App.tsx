@@ -21,6 +21,9 @@ const WatchlistPage = lazy(() =>
 const ReservePage = lazy(() =>
   import("./pages/reserve/ReservePage").then((m) => ({ default: m.ReservePage })),
 );
+const PensionPage = lazy(() =>
+  import("./pages/pension/PensionPage").then((m) => ({ default: m.PensionPage })),
+);
 const TargetPortfolioPage = lazy(() =>
   import("./pages/TargetPortfolioPage").then((m) => ({ default: m.TargetPortfolioPage })),
 );
@@ -37,6 +40,7 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: "/carteira", label: "Carteira", icon: "basket" },
   { to: "/alvo", label: "Alvo", icon: "target" },
   { to: "/reserva", label: "Reserva", icon: "vault" },
+  { to: "/previdencia", label: "Previdência", icon: "tree" },
 ];
 
 function AppShell() {
@@ -44,7 +48,7 @@ function AppShell() {
   return (
     <>
       {/* Primeira parada do Tab: sem ela, cada troca de tela obrigava a atravessar a marca,
-          o tema e as quatro abas antes de chegar ao conteúdo. */}
+          o tema e as cinco abas antes de chegar ao conteúdo. */}
       <a className="skip-link" href="#conteudo">
         Pular para o conteúdo
       </a>
@@ -87,6 +91,7 @@ function AppShell() {
             <Route path="/alvo" element={<TargetPortfolioPage />} />
             <Route path="/ativo/:ticker" element={<AssetPage />} />
             <Route path="/reserva" element={<ReservePage />} />
+            <Route path="/previdencia" element={<PensionPage />} />
             <Route path="*" element={<Navigate to="/plano" replace />} />
           </Routes>
         </Suspense>

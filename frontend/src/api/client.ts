@@ -18,6 +18,13 @@ import type {
   LabelOut,
   PerformanceResponse,
   ContributionPace,
+  PensionAccountPatch,
+  PensionEntry,
+  PensionHistory,
+  PensionImportReport,
+  PensionManualBalance,
+  PensionManualMovement,
+  PensionSummary,
   PlanRequest,
   PlanResponse,
   Portfolio,
@@ -78,6 +85,21 @@ async function request<T>(path: string, opts: RequestInit = {}, timeoutMs = 1500
     throw new ApiError(res.status, translate(res.status, path, body.detail), body);
   }
   return (await res.json()) as T;
+}
+
+/** Rotas que respondem 204, sem corpo: `res.json()` estouraria no corpo vazio. */
+async function requestEmpty(path: string, opts: RequestInit = {}): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(path, { credentials: "include", ...opts });
+  } catch {
+    throw new ApiError(0, "Sem resposta do servidor.");
+  }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { detail?: unknown };
+    const detail = typeof body.detail === "string" ? body.detail : undefined;
+    throw new ApiError(res.status, translate(res.status, path, detail), body);
+  }
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -160,11 +182,45 @@ export const api = {
   planLatest: () => request<PlanResponse>("/api/plan/latest"),
 
   // curva de rendimento (TWR semanal contra os índices)
-  performance: (window = "all") =>
-    request<PerformanceResponse>(`/api/performance?window=${window}`, {}, 30000),
+  performance: (window = "all", includePension = false) =>
+    request<PerformanceResponse>(
+      `/api/performance?window=${window}${includePension ? "&include_pension=true" : ""}`,
+      {},
+      30000,
+    ),
 
   // ritmo de aporte (lê as transações do Ghostfolio, por isso o timeout maior)
   contributionPace: () => request<ContributionPace>("/api/contributions/pace", {}, 30000),
+
+  // previdência privada
+  pensionSummary: () => request<PensionSummary>("/api/pension/summary", {}, 30000),
+  pensionHistory: (accountId?: number) =>
+    request<PensionHistory>(
+      `/api/pension/history${accountId != null ? `?account_id=${accountId}` : ""}`,
+      {},
+      30000,
+    ),
+  // O extrato inteiro vai no corpo; validar e gravar são a mesma rota, com e sem dry_run.
+  pensionImport: (doc: unknown, dryRun: boolean) =>
+    request<PensionImportReport>(
+      `/api/pension/import${dryRun ? "?dry_run=true" : ""}`,
+      json(doc),
+      30000,
+    ),
+  updatePensionAccount: (id: number, body: PensionAccountPatch) =>
+    requestEmpty(`/api/pension/accounts/${id}`, { ...json(body), method: "PATCH" }),
+  updatePensionFund: (id: number, body: { name?: string; cnpj?: string | null }) =>
+    requestEmpty(`/api/pension/funds/${id}`, { ...json(body), method: "PATCH" }),
+  addPensionBalance: (fundId: number, body: PensionManualBalance) =>
+    request<{ id: number }>(`/api/pension/funds/${fundId}/balances`, json(body)),
+  addPensionMovement: (fundId: number, body: PensionManualMovement) =>
+    request<{ id: number }>(`/api/pension/funds/${fundId}/movements`, json(body)),
+  pensionEntries: (accountId: number) =>
+    request<PensionEntry[]>(`/api/pension/accounts/${accountId}/entries`),
+  deletePensionEntry: (type: "balance" | "movement", id: number) =>
+    requestEmpty(`/api/pension/entries/${type}/${id}`, { method: "DELETE" }),
+  deletePensionStatement: (id: number) =>
+    requestEmpty(`/api/pension/statements/${id}`, { method: "DELETE" }),
 
   // radar da watchlist (preço-teto de todos os observados)
   watchlistRadar: () => request<RadarResponse>("/api/watchlist/radar", {}, 60000),

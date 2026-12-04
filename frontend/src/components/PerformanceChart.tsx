@@ -428,6 +428,13 @@ export function PerformanceChart({
 
         {notaEstimada && <p className="muted perf-note">{notaEstimada}</p>}
 
+        {data.pension_included && (
+          <p className="muted perf-note">
+            Inclui a previdência. O que a empresa deposita conta como dinheiro que entrou, não
+            como rendimento.
+          </p>
+        )}
+
         <p className="muted perf-note">
           Séries partem de zero no início da janela.
           {series.some((s) => s.proxy) && " “via”: proxy por ETF, com taxa e desvio."}

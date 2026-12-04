@@ -4,6 +4,7 @@ import {
   useExposure,
   useContributionPace,
   useFixedIncome,
+  usePensionSummary,
   usePerformance,
   usePortfolio,
   usePreferences,
@@ -23,6 +24,8 @@ import { ProjectionView } from "../components/ProjectionView";
 import { buildComparison } from "../lib/comparison";
 import { Icon } from "../components/Icon";
 import { Skeleton } from "../components/Skeleton";
+import { PensionToggle } from "../components/PensionToggle";
+import { sumOrigins } from "../lib/pension";
 
 type GroupBy = "target" | "rendimento" | "projecao" | "asset" | "class" | "geography";
 
@@ -86,10 +89,18 @@ export function PortfolioPage() {
   const { data: pf, isLoading, error } = usePortfolio();
   const exposure = useExposure();
   const [perfWindow, setPerfWindow] = useState<string>("all");
-  const performance = usePerformance(perfWindow);
   const fixedIncome = useFixedIncome(); // CDI de referência e déficit do piso
   const pace = useContributionPace();
   const preferences = usePreferences();
+  // Previdência: só entra no topo, no Rendimento e na Projeção, e só com o interruptor
+  // ligado. Alvo, roscas e "% por ativo" seguem sobre a carteira que se rebalanceia.
+  const pension = usePensionSummary();
+  const previdencia = pension.data?.total ?? 0;
+  const comPrevidencia = !!preferences.data?.pension_in_portfolio && previdencia > 0;
+  const previdenciaMensal = sumOrigins(pension.data?.monthly);
+  // Pela preferência, e não por `comPrevidencia`: esperar o resumo da previdência faria o
+  // Rendimento buscar duas vezes. Sem previdência o backend devolve a curva de sempre.
+  const performance = usePerformance(perfWindow, !!preferences.data?.pension_in_portfolio);
   // abre na comparação: "como estou em relação ao que planejei" é a pergunta da aba
   const [by, setBy] = useState<GroupBy>("target");
   const [active, setActive] = useState<number | null>(null);
@@ -197,7 +208,7 @@ export function PortfolioPage() {
       <h1 className="page-title">Carteira</h1>
       <div className="pf-summary">
         <span className="muted">Patrimônio total</span>
-        <strong className="pf-total">{money(total)}</strong>
+        <strong className="pf-total">{money(total + (comPrevidencia ? previdencia : 0))}</strong>
         <span className="muted">
           {positions.length} posições
           {(exposure.data?.rf_total ?? 0) > 0 && (
@@ -207,9 +218,17 @@ export function PortfolioPage() {
               {money(exposure.data!.rf_total)}
             </>
           )}
+          {comPrevidencia && <> · previdência {money(previdencia)}</>}
         </span>
         {fixedIncome.data?.cdi_annual != null && (
           <span className="muted">CDI referência {pct(fixedIncome.data.cdi_annual)} a.a.</span>
+        )}
+        {previdencia > 0 && (
+          <PensionToggle
+            value={previdencia}
+            on={!!preferences.data?.pension_in_portfolio}
+            onTarget={by === "target"}
+          />
         )}
       </div>
 
@@ -278,13 +297,18 @@ export function PortfolioPage() {
       {by === "projecao" &&
         // Sem esperar a exposição, o total sairia sem a renda fixa das contas e a projeção
         // pularia de valor ao terminar de carregar.
-        (isLoading || pace.isLoading || exposure.isLoading || fixedIncome.isLoading ? (
+        (isLoading ||
+        pace.isLoading ||
+        exposure.isLoading ||
+        fixedIncome.isLoading ||
+        (!!preferences.data?.pension_in_portfolio && pension.isLoading) ? (
           <Skeleton blocks={["lg"]} label="Carregando a projeção" />
         ) : (
           <ProjectionView
-            total={total}
+            total={total + (comPrevidencia ? previdencia : 0)}
             pace={pace.data}
             floor={fixedIncome.data?.floor?.floor_corrected ?? 0}
+            pensionMonthly={comPrevidencia ? previdenciaMensal : 0}
           />
         ))}
 

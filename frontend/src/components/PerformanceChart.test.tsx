@@ -54,6 +54,7 @@ function serie(n: number, indices: string[] = ["CDI"]): PerformanceResponse {
     currency: "BRL",
     days: 7 * (n - 1),
     window: "all",
+    pension_included: false,
     gaps: [],
     warnings: [],
   } as PerformanceResponse;

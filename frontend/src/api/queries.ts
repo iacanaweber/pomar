@@ -25,6 +25,7 @@ export const keys = {
   assignments: ["label-assignments"] as const,
   indexers: ["indexers"] as const,
   performance: ["performance"] as const,
+  pension: ["pension"] as const,
 };
 
 export const useHealth = () => useQuery({ queryKey: keys.health, queryFn: api.health });
@@ -216,10 +217,10 @@ export const useIndexers = () => useQuery({ queryKey: keys.indexers, queryFn: ap
  *
  *  Trocar de janela mantém a anterior na tela até a nova chegar. Sem isso o esqueleto
  *  desmontava os gráficos, e as séries ligadas e a semana lida voltavam ao padrão. */
-export const usePerformance = (window = "all") =>
+export const usePerformance = (window = "all", includePension = false) =>
   useQuery({
-    queryKey: [...keys.performance, window],
-    queryFn: () => api.performance(window),
+    queryKey: [...keys.performance, window, includePension],
+    queryFn: () => api.performance(window, includePension),
     staleTime: 30 * 60 * 1000,
     placeholderData: keepPreviousData,
   });
@@ -235,3 +236,96 @@ export const useContributionPace = () =>
 
 export const useAsset = (ticker: string) =>
   useQuery({ queryKey: ["asset", ticker], queryFn: () => api.asset(ticker), enabled: !!ticker });
+
+// --- Previdência privada ---
+
+/** Resumo de todas as contas. A cota da CVM é atualizada em segundo plano a cada leitura
+ *  (no máximo uma vez por dia), então o cache aqui é curto. */
+export const usePensionSummary = () =>
+  useQuery({ queryKey: [...keys.pension, "summary"], queryFn: api.pensionSummary });
+
+export const usePensionHistory = (accountId?: number) =>
+  useQuery({
+    queryKey: [...keys.pension, "history", accountId ?? "all"],
+    queryFn: () => api.pensionHistory(accountId),
+    placeholderData: keepPreviousData,
+  });
+
+export const usePensionEntries = (accountId: number, enabled: boolean) =>
+  useQuery({
+    queryKey: [...keys.pension, "entries", accountId],
+    queryFn: () => api.pensionEntries(accountId),
+    enabled,
+  });
+
+/** Tudo da previdência mais o que a Carteira soma dela (Rendimento com o interruptor). */
+function invalidatePension(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: keys.pension });
+  qc.invalidateQueries({ queryKey: keys.performance });
+}
+
+export function usePensionImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ doc, dryRun }: { doc: unknown; dryRun: boolean }) =>
+      api.pensionImport(doc, dryRun),
+    onSuccess: (r, { dryRun }) => {
+      if (!dryRun && r.ok) invalidatePension(qc);
+    },
+  });
+}
+
+export function useUpdatePensionAccount() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id: number;
+      body: Parameters<typeof api.updatePensionAccount>[1];
+    }) => api.updatePensionAccount(id, body),
+    onSuccess: () => invalidatePension(qc),
+  });
+}
+
+export function useUpdatePensionFund() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: Parameters<typeof api.updatePensionFund>[1] }) =>
+      api.updatePensionFund(id, body),
+    onSuccess: () => invalidatePension(qc),
+  });
+}
+
+export function useAddPensionEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (
+      p:
+        | { type: "balance"; fundId: number; body: Parameters<typeof api.addPensionBalance>[1] }
+        | { type: "movement"; fundId: number; body: Parameters<typeof api.addPensionMovement>[1] },
+    ) =>
+      p.type === "balance"
+        ? api.addPensionBalance(p.fundId, p.body)
+        : api.addPensionMovement(p.fundId, p.body),
+    onSuccess: () => invalidatePension(qc),
+  });
+}
+
+export function useDeletePensionEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ type, id }: { type: "balance" | "movement"; id: number }) =>
+      api.deletePensionEntry(type, id),
+    onSuccess: () => invalidatePension(qc),
+  });
+}
+
+export function useDeletePensionStatement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.deletePensionStatement(id),
+    onSuccess: () => invalidatePension(qc),
+  });
+}

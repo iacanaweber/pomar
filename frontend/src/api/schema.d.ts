@@ -601,6 +601,203 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/pension/summary": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pension Summary */
+    get: operations["pension_summary_api_pension_summary_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/history": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pension History */
+    get: operations["pension_history_api_pension_history_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/import": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Pension Import
+     * @description Importa um extrato no formato `pomar-pension/1` (ver previdencia/README.md).
+     *
+     *     Idempotente: reimportar o mesmo extrato não duplica nada. Com `dry_run=true` valida
+     *     e conta o que entraria, sem gravar. Extrato que não confere volta com `ok=false` e a
+     *     lista de erros, e nada é gravado.
+     */
+    post: operations["pension_import_api_pension_import_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/accounts/{account_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Patch Account */
+    patch: operations["patch_account_api_pension_accounts__account_id__patch"];
+    trace?: never;
+  };
+  "/api/pension/funds/{fund_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    /** Patch Fund */
+    patch: operations["patch_fund_api_pension_funds__fund_id__patch"];
+    trace?: never;
+  };
+  "/api/pension/funds/{fund_id}/balances": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Balance */
+    post: operations["add_balance_api_pension_funds__fund_id__balances_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/funds/{fund_id}/movements": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Add Movement */
+    post: operations["add_movement_api_pension_funds__fund_id__movements_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/accounts/{account_id}/entries": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** List Entries */
+    get: operations["list_entries_api_pension_accounts__account_id__entries_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/entries/{kind}/{entry_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Entry */
+    delete: operations["delete_entry_api_pension_entries__kind___entry_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/statements/{statement_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete Statement */
+    delete: operations["delete_statement_api_pension_statements__statement_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/pension/quotes/refresh": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Refresh Quotes
+     * @description Busca agora as cotas que faltam na CVM (normalmente isso acontece sozinho).
+     */
+    post: operations["refresh_quotes_api_pension_quotes_refresh_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api": {
     parameters: {
       query?: never;
@@ -1760,6 +1957,602 @@ export interface components {
       /** End */
       end: string;
     };
+    /** PensionAccountOut */
+    PensionAccountOut: {
+      /** Id */
+      id: number;
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Institution */
+      institution?: string | null;
+      /** Sponsor */
+      sponsor?: string | null;
+      /** Plan Type */
+      plan_type?: string | null;
+      /** Tax Regime */
+      tax_regime?: string | null;
+      /** Start Date */
+      start_date?: string | null;
+      /** Retirement Date */
+      retirement_date?: string | null;
+      /** Income Type */
+      income_type?: string | null;
+      /** Income Factor */
+      income_factor?: number | null;
+      /**
+       * Archived
+       * @default false
+       */
+      archived: boolean;
+      /**
+       * Value
+       * @default 0
+       */
+      value: number;
+      by_origin?: components["schemas"]["PensionByOrigin"];
+      opening?: components["schemas"]["PensionByOrigin"];
+      contributed?: components["schemas"]["PensionByOrigin"];
+      /**
+       * Returns
+       * @default 0
+       */
+      returns: number;
+      /**
+       * Tracked Since
+       * @description Data da primeira âncora de saldo.
+       */
+      tracked_since?: string | null;
+      /**
+       * Data Until
+       * @description Último dado real (extrato ou saldo).
+       */
+      data_until?: string | null;
+      /**
+       * Estimated
+       * @description O valor de hoje usa cota projetada ou aporte previsto.
+       * @default false
+       */
+      estimated: boolean;
+      /**
+       * Projected Contributions
+       * @description Aportes previstos depois do último dado real (BRL).
+       * @default 0
+       */
+      projected_contributions: number;
+      /**
+       * Inferred Origin
+       * @description Há aporte cuja origem foi rateada pelo saldo do fundo.
+       * @default false
+       */
+      inferred_origin: boolean;
+      /** @description Aporte mensal atual. */
+      monthly?: components["schemas"]["PensionByOrigin"];
+      growth: components["schemas"]["PensionGrowth"];
+      /** Funds */
+      funds?: components["schemas"]["PensionFundOut"][];
+      /** Statements */
+      statements?: components["schemas"]["PensionStatementOut"][];
+    };
+    /** PensionAccountPatch */
+    PensionAccountPatch: {
+      /** Name */
+      name?: string | null;
+      /** Retirement Date */
+      retirement_date?: string | null;
+      /** Income Factor */
+      income_factor?: number | null;
+      /** Growth Mode */
+      growth_mode?: ("auto" | "zero" | "custom") | null;
+      /** Growth Custom */
+      growth_custom?: number | null;
+      /** Archived */
+      archived?: boolean | null;
+    };
+    /** PensionBalanceTotalCheck */
+    PensionBalanceTotalCheck: {
+      /** Date */
+      date: string;
+      /** Amount */
+      amount: number;
+    };
+    /** PensionByOrigin */
+    PensionByOrigin: {
+      /**
+       * Employee
+       * @default 0
+       */
+      employee: number;
+      /**
+       * Employer
+       * @default 0
+       */
+      employer: number;
+      /**
+       * Unknown
+       * @default 0
+       */
+      unknown: number;
+    };
+    /** PensionEntryOut */
+    PensionEntryOut: {
+      /** Id */
+      id: number;
+      /** Fund Id */
+      fund_id: number;
+      /** Fund Name */
+      fund_name: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "balance" | "movement";
+      /** Origin */
+      origin: string;
+      /** Kind */
+      kind: string;
+      /** Date */
+      date: string;
+      /** Amount */
+      amount: number;
+      /** Quota */
+      quota?: number | null;
+      /** Manual */
+      manual: boolean;
+    };
+    /** PensionFundOut */
+    PensionFundOut: {
+      /** Id */
+      id: number;
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Cnpj */
+      cnpj?: string | null;
+      /** Admin Fee */
+      admin_fee?: number | null;
+      /**
+       * Value
+       * @default 0
+       */
+      value: number;
+      by_origin?: components["schemas"]["PensionByOrigin"];
+      /** Quota */
+      quota?: number | null;
+      /** Quota Date */
+      quota_date?: string | null;
+      /**
+       * Quota Source
+       * @default none
+       * @enum {string}
+       */
+      quota_source: "cvm" | "statement" | "estimated" | "none";
+      /** Return 12M */
+      return_12m?: number | null;
+      /** Return 12M Source */
+      return_12m_source?: ("quotas" | "statement") | null;
+      /** Cdi 12M */
+      cdi_12m?: number | null;
+      /** Pct Cdi */
+      pct_cdi?: number | null;
+      /** Reported Returns */
+      reported_returns?: {
+        [key: string]: number | null;
+      };
+    };
+    /** PensionFundPatch */
+    PensionFundPatch: {
+      /** Name */
+      name?: string | null;
+      /** Cnpj */
+      cnpj?: string | null;
+    };
+    /** PensionFundTotalCheck */
+    PensionFundTotalCheck: {
+      /** Fund */
+      fund: string;
+      /** Period Start */
+      period_start: string;
+      /** Period End */
+      period_end: string;
+      /** Amount */
+      amount: number;
+    };
+    /** PensionGrowth */
+    PensionGrowth: {
+      /**
+       * Mode
+       * @enum {string}
+       */
+      mode: "auto" | "zero" | "custom";
+      /**
+       * Used
+       * @description Crescimento REAL ao ano usado na projeção.
+       */
+      used: number;
+      /**
+       * Inferred
+       * @description O que os reajustes indicam.
+       */
+      inferred?: number | null;
+      /** Custom */
+      custom?: number | null;
+      /** Reason */
+      reason: string;
+      /** Reajustes */
+      reajustes?: components["schemas"]["PensionReajuste"][];
+      /**
+       * Months Of Data
+       * @default 0
+       */
+      months_of_data: number;
+    };
+    /** PensionHistory */
+    PensionHistory: {
+      /** Points */
+      points?: components["schemas"]["PensionHistoryPoint"][];
+      /** Contributions */
+      contributions?: components["schemas"]["PensionMonthContribution"][];
+    };
+    /** PensionHistoryPoint */
+    PensionHistoryPoint: {
+      /** Date */
+      date: string;
+      /** Value */
+      value: number;
+      opening: components["schemas"]["PensionByOrigin"];
+      contributed: components["schemas"]["PensionByOrigin"];
+      /** Returns */
+      returns: number;
+      /**
+       * Estimated
+       * @default false
+       */
+      estimated: boolean;
+    };
+    /** PensionImport */
+    PensionImport: {
+      /**
+       * Format
+       * @constant
+       */
+      format: "pomar-pension/1";
+      /**
+       * Source
+       * @enum {string}
+       */
+      source: "santander_pdf" | "itau_html" | "manual" | "other";
+      account: components["schemas"]["PensionImportAccount"];
+      statement: components["schemas"]["PensionImportStatement"];
+      /** Funds */
+      funds: components["schemas"]["PensionImportFund"][];
+      check?: components["schemas"]["PensionImportCheck"] | null;
+    };
+    /** PensionImportAccount */
+    PensionImportAccount: {
+      /**
+       * Key
+       * @description Identifica a conta entre importações.
+       */
+      key: string;
+      /** Name */
+      name: string;
+      /** Institution */
+      institution?: string | null;
+      /** Sponsor */
+      sponsor?: string | null;
+      /** Plan Type */
+      plan_type?: ("PGBL" | "VGBL") | null;
+      /** Tax Regime */
+      tax_regime?: ("progressivo" | "regressivo") | null;
+      /** Start Date */
+      start_date?: string | null;
+      /** Retirement Date */
+      retirement_date?: string | null;
+      /** Income Type */
+      income_type?: string | null;
+      /** Income Factor */
+      income_factor?: number | null;
+    };
+    /** PensionImportBalance */
+    PensionImportBalance: {
+      /**
+       * Origin
+       * @enum {string}
+       */
+      origin: "employee" | "employer" | "unknown";
+      /** Date */
+      date: string;
+      /** Amount */
+      amount: number;
+      /** Quota */
+      quota?: number | null;
+      /** Quotas */
+      quotas?: number | null;
+      /**
+       * Role
+       * @default reported
+       * @enum {string}
+       */
+      role: "opening" | "closing" | "reported";
+    };
+    /**
+     * PensionImportCheck
+     * @description Totais impressos no extrato, para conferir o que foi capturado linha a linha.
+     */
+    PensionImportCheck: {
+      /** Contributions By Origin */
+      contributions_by_origin?: {
+        [key: string]: number;
+      };
+      /** Returns By Origin */
+      returns_by_origin?: {
+        [key: string]: number;
+      };
+      /** Fund Totals */
+      fund_totals?: components["schemas"]["PensionFundTotalCheck"][];
+      balance_total?: components["schemas"]["PensionBalanceTotalCheck"] | null;
+    };
+    /** PensionImportCounts */
+    PensionImportCounts: {
+      /**
+       * New
+       * @default 0
+       */
+      new: number;
+      /**
+       * Duplicate
+       * @default 0
+       */
+      duplicate: number;
+    };
+    /** PensionImportFund */
+    PensionImportFund: {
+      /** Key */
+      key: string;
+      /** Name */
+      name: string;
+      /** Cnpj */
+      cnpj?: string | null;
+      /** Admin Fee */
+      admin_fee?: number | null;
+      returns?: components["schemas"]["PensionImportReturns"] | null;
+      /** Balances */
+      balances?: components["schemas"]["PensionImportBalance"][];
+      /** Movements */
+      movements?: components["schemas"]["PensionImportMovement"][];
+    };
+    /** PensionImportMovement */
+    PensionImportMovement: {
+      /**
+       * Origin
+       * @enum {string}
+       */
+      origin: "employee" | "employer" | "unknown";
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "contribution" | "portability_in" | "withdrawal" | "fee" | "other";
+      /** Date */
+      date: string;
+      /** Quota Date */
+      quota_date?: string | null;
+      /**
+       * Amount
+       * @description Com sinal: entrada positiva, saída negativa.
+       */
+      amount: number;
+      /** Quota */
+      quota?: number | null;
+      /** Quotas */
+      quotas?: number | null;
+      /**
+       * Aggregate
+       * @description Total de um período, sem o detalhe mensal.
+       * @default false
+       */
+      aggregate: boolean;
+      /**
+       * Period Start
+       * @description Início do período do agregado.
+       */
+      period_start?: string | null;
+      /** Description */
+      description?: string | null;
+    };
+    /** PensionImportReport */
+    PensionImportReport: {
+      /** Ok */
+      ok: boolean;
+      /** Dry Run */
+      dry_run: boolean;
+      /** Errors */
+      errors?: string[];
+      /** Warnings */
+      warnings?: string[];
+      /** Account Id */
+      account_id?: number | null;
+      /**
+       * Account Created
+       * @default false
+       */
+      account_created: boolean;
+      /** Statement Id */
+      statement_id?: number | null;
+      movements?: components["schemas"]["PensionImportCounts"];
+      balances?: components["schemas"]["PensionImportCounts"];
+      /**
+       * Replaced Aggregates
+       * @default 0
+       */
+      replaced_aggregates: number;
+    };
+    /**
+     * PensionImportReturns
+     * @description Rentabilidade que o extrato informa, em fração (0,1307 = 13,07%).
+     */
+    PensionImportReturns: {
+      /** As Of */
+      as_of?: string | null;
+      /** Month */
+      month?: number | null;
+      /** Year */
+      year?: number | null;
+      /** 12M */
+      "12m"?: number | null;
+      /** 24M */
+      "24m"?: number | null;
+      /** 36M */
+      "36m"?: number | null;
+    };
+    /** PensionImportStatement */
+    PensionImportStatement: {
+      /** Period Start */
+      period_start?: string | null;
+      /** Period End */
+      period_end: string;
+      /** Issued */
+      issued?: string | null;
+      /** File */
+      file?: string | null;
+    };
+    /** PensionManualBalance */
+    PensionManualBalance: {
+      /**
+       * Origin
+       * @enum {string}
+       */
+      origin: "employee" | "employer" | "unknown";
+      /** Date */
+      date: string;
+      /** Amount */
+      amount: number;
+      /** Quota */
+      quota?: number | null;
+    };
+    /** PensionManualMovement */
+    PensionManualMovement: {
+      /**
+       * Origin
+       * @enum {string}
+       */
+      origin: "employee" | "employer" | "unknown";
+      /**
+       * Kind
+       * @default contribution
+       * @enum {string}
+       */
+      kind: "contribution" | "withdrawal";
+      /** Date */
+      date: string;
+      /**
+       * Amount
+       * @description Valor positivo; o tipo dá o sinal.
+       */
+      amount: number;
+    };
+    /** PensionMonthContribution */
+    PensionMonthContribution: {
+      /** Month */
+      month: string;
+      by_origin: components["schemas"]["PensionByOrigin"];
+      /**
+       * Projected
+       * @default false
+       */
+      projected: boolean;
+      /**
+       * Inferred
+       * @default false
+       */
+      inferred: boolean;
+    };
+    /** PensionReajuste */
+    PensionReajuste: {
+      /**
+       * Month
+       * @description Primeiro mês do novo valor ('yyyy-mm').
+       */
+      month: string;
+      /** Before */
+      before: number;
+      /** After */
+      after: number;
+      /**
+       * Pct
+       * @description Variação nominal (fração).
+       */
+      pct: number;
+      /**
+       * Ipca 12M
+       * @description IPCA dos 12 meses anteriores.
+       */
+      ipca_12m?: number | null;
+      /**
+       * Real
+       * @description Variação acima do IPCA (fração).
+       */
+      real?: number | null;
+      /**
+       * Rate Change
+       * @description Degrau grande demais para reajuste: parece mudança do percentual de contribuição, e por isso não entra na inferência.
+       * @default false
+       */
+      rate_change: boolean;
+    };
+    /** PensionStatementOut */
+    PensionStatementOut: {
+      /** Id */
+      id: number;
+      /** Source */
+      source: string;
+      /** Period Start */
+      period_start?: string | null;
+      /** Period End */
+      period_end: string;
+      /** Issued */
+      issued?: string | null;
+      /** File */
+      file?: string | null;
+      /** Imported At */
+      imported_at?: string | null;
+    };
+    /** PensionSummary */
+    PensionSummary: {
+      /** Accounts */
+      accounts?: components["schemas"]["PensionAccountOut"][];
+      /**
+       * Total
+       * @default 0
+       */
+      total: number;
+      by_origin?: components["schemas"]["PensionByOrigin"];
+      monthly?: components["schemas"]["PensionByOrigin"];
+      tax_year?: components["schemas"]["PensionTaxYear"] | null;
+      /** Quotes Refreshed At */
+      quotes_refreshed_at?: string | null;
+      /** Warnings */
+      warnings?: string[];
+    };
+    /** PensionTaxYear */
+    PensionTaxYear: {
+      /** Year */
+      year: number;
+      /**
+       * Employee
+       * @description Contribuições do participante no ano (BRL).
+       */
+      employee: number;
+      /**
+       * Inferred
+       * @description Parte cuja origem foi inferida.
+       * @default 0
+       */
+      inferred: number;
+    };
     /**
      * PerformanceResponse
      * @description Curva de rendimento: TWR da carteira contra os índices.
@@ -1846,6 +2639,12 @@ export interface components {
        * @default all
        */
       window: string;
+      /**
+       * Pension Included
+       * @description A previdência privada foi somada à carteira nesta resposta.
+       * @default false
+       */
+      pension_included: boolean;
       /**
        * Gaps
        * @description Semanas sem captura dentro da série.
@@ -2231,6 +3030,11 @@ export interface components {
        * @description Quantos meses de custo o piso cobre.
        */
       reserve_months?: number | null;
+      /**
+       * Pension In Portfolio
+       * @description Se a previdência privada entra no total, no Rendimento e na Projeção da Carteira. Nunca entra no Alvo nem no Plantar.
+       */
+      pension_in_portfolio?: boolean | null;
     };
     /**
      * RadarItem
@@ -2510,6 +3314,11 @@ export interface components {
       rf_estimated?: number | null;
       /** Rf Estimates */
       rf_estimates?: components["schemas"]["RfEstimate"][];
+      /**
+       * Pension Value
+       * @description Previdência somada ao ponto (BRL), quando incluída.
+       */
+      pension_value?: number | null;
     };
     /** YocPoint */
     YocPoint: {
@@ -3538,6 +4347,7 @@ export interface operations {
     parameters: {
       query?: {
         window?: string;
+        include_pension?: boolean;
       };
       header?: never;
       path?: never;
@@ -3614,6 +4424,344 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  pension_summary_api_pension_summary_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PensionSummary"];
+        };
+      };
+    };
+  };
+  pension_history_api_pension_history_get: {
+    parameters: {
+      query?: {
+        account_id?: number | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PensionHistory"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  pension_import_api_pension_import_post: {
+    parameters: {
+      query?: {
+        dry_run?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PensionImport"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PensionImportReport"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  patch_account_api_pension_accounts__account_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        account_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PensionAccountPatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  patch_fund_api_pension_funds__fund_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        fund_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PensionFundPatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_balance_api_pension_funds__fund_id__balances_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        fund_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PensionManualBalance"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_movement_api_pension_funds__fund_id__movements_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        fund_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PensionManualMovement"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_entries_api_pension_accounts__account_id__entries_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        account_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PensionEntryOut"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_entry_api_pension_entries__kind___entry_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        kind: "balance" | "movement";
+        entry_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_statement_api_pension_statements__statement_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        statement_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  refresh_quotes_api_pension_quotes_refresh_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
         };
       };
     };

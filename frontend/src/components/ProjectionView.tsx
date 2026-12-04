@@ -40,15 +40,21 @@ export function ProjectionView({
   total,
   pace,
   floor,
+  pensionMonthly = 0,
 }: {
   /** O patrimônio de hoje, o mesmo da Carteira. */
   total: number;
   pace: ContributionPace | null | undefined;
   /** Piso da reserva corrigido: fica fora da renda. */
   floor: number;
+  /** Aporte mensal da previdência (você + empresa), quando ela está incluída na Carteira.
+   *  Soma ao ritmo: o ritmo mede só o que passa pelo Ghostfolio e pela renda fixa. */
+  pensionMonthly?: number;
 }) {
-  const padrao = defaultContribution(pace);
-  const recente = pace?.recent_median ?? null;
+  const medido = defaultContribution(pace);
+  const somaPrev = (v: number) => Math.round((v + pensionMonthly) * 100) / 100;
+  const padrao = { ...medido, amount: somaPrev(medido.amount) };
+  const recente = pace?.recent_median != null ? somaPrev(pace.recent_median) : null;
   // null = seguir o padrão; o padrão chega depois da busca e não pode ficar congelado.
   const [texto, setTexto] = useState<string | null>(null);
   const [r, setR] = useState<number>(DEFAULT_RATE);
@@ -120,14 +126,18 @@ export function ProjectionView({
         </label>
         <p className="muted fine-print flush">
           {padrao.source === "ritmo" &&
-            `Seu ritmo: média de ${money(padrao.amount)}/mês (${
+            `Seu ritmo: média de ${money(medido.amount)}/mês (${
               (pace?.pace_months ?? 0) === 1 ? "1 mês" : `${pace?.pace_months ?? 12} meses`
             }).`}
           {padrao.source === "habitual" &&
             `Sem ritmo medido nos últimos meses; partindo do aporte habitual, ${money(
-              padrao.amount,
+              medido.amount,
             )}/mês.`}
-          {padrao.source === "nenhum" && "Sem ritmo de aporte medido. Informe um valor."}
+          {padrao.source === "nenhum" &&
+            pensionMonthly <= 0 &&
+            "Sem ritmo de aporte medido. Informe um valor."}
+          {pensionMonthly > 0 &&
+            ` Mais ${money(pensionMonthly)}/mês da previdência (você e a empresa).`}
           {/* A mediana dos três últimos meses a um toque: o mesmo "e se" do campo, com o
               número conservador já medido, sem precisar digitá-lo. */}
           {padrao.source === "ritmo" &&
@@ -141,7 +151,8 @@ export function ProjectionView({
                   type="button"
                   onClick={() => setTexto(campo(recente))}
                 >
-                  Usar o ritmo recente, {money(recente)}
+                  Usar o ritmo recente, {money(pace?.recent_median ?? 0)}
+                  {pensionMonthly > 0 && " (mais a previdência)"}
                 </button>
               </>
             )}

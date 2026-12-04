@@ -26,6 +26,30 @@ export type YocPoint = Schemas["YocPoint"];
 export type PerformanceResponse = Schemas["PerformanceResponse"];
 export type ContributionPace = Schemas["ContributionPace"];
 
+// --- Previdência privada ---
+/** O OpenAPI marca como opcional todo campo com valor padrão, mas a API serializa todos.
+ *  Para as respostas da previdência, o tipo diz a verdade: tudo presente (null continua
+ *  sendo null). */
+type Full<T> = T extends (infer U)[]
+  ? Full<U>[]
+  : T extends object
+    ? { [K in keyof T]-?: Full<Exclude<T[K], undefined>> }
+    : T;
+export type PensionSummary = Full<Schemas["PensionSummary"]>;
+export type PensionAccount = Full<Schemas["PensionAccountOut"]>;
+export type PensionFund = Full<Schemas["PensionFundOut"]>;
+export type PensionHistory = Full<Schemas["PensionHistory"]>;
+export type PensionHistoryPoint = Full<Schemas["PensionHistoryPoint"]>;
+export type PensionMonth = Full<Schemas["PensionMonthContribution"]>;
+export type PensionByOrigin = Full<Schemas["PensionByOrigin"]>;
+export type PensionGrowth = Full<Schemas["PensionGrowth"]>;
+export type PensionImportReport = Full<Schemas["PensionImportReport"]>;
+export type PensionAccountPatch = Schemas["PensionAccountPatch"];
+export type PensionEntry = Full<Schemas["PensionEntryOut"]>;
+export type PensionManualBalance = Schemas["PensionManualBalance"];
+export type PensionManualMovement = Schemas["PensionManualMovement"];
+export type PensionOrigin = PensionManualBalance["origin"];
+
 // --- Planos salvos e radar da watchlist (v4) ---
 export type RadarResponse = Schemas["RadarResponse"];
 export type RadarItem = Schemas["RadarItem"];
@@ -98,6 +122,8 @@ export interface Preferences {
   /** `null` = não configurado (diferente de zero). */
   reserve_monthly_cost: number | null;
   reserve_months: number | null;
+  /** A previdência entra no total, no Rendimento e na Projeção da Carteira. */
+  pension_in_portfolio: boolean;
 }
 
 export interface WatchlistItem {

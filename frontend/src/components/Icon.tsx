@@ -22,6 +22,9 @@ const PATHS = {
   // Alvo: dois anéis e o centro. O canteiro é o desenho; esta aba é onde ele se define.
   target:
     "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9ZM12 13.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4Z",
+  // Árvore: copa e tronco. O broto do Plantar crescido — o que se planta hoje e dá fruto
+  // na aposentadoria.
+  tree: "M12 21v-5M8.5 21h7M12 16c3.3 0 6-2.5 6-5.6 0-2.4-1.6-4.4-3.8-5.1A3.6 3.6 0 0 0 12 3a3.6 3.6 0 0 0-2.2 2.3C7.6 6 6 8 6 10.4 6 13.5 8.7 16 12 16Z",
 
   // --- Sistema ---
   /* UMA direção desenhada. O estado aberto é ROTAÇÃO por CSS, não outro glifo — é isso

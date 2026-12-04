@@ -224,6 +224,13 @@
   /* "Dinheiro que entrou" / "você aportou": neutro, tracejado. No escuro o --muted tinha
      a mesma luminância do verde da carteira (1,05:1); lá ele sobe para a tinta. */
   --perf-entered: var(--muted);
+  /* Previdência: você, empresa, rendimento. Validados (dataviz validate_palette, todos os
+     pares) sobre o card branco: ΔE CVD ≥ 10,3, contraste ≥ 3:1. "Não informado" é o
+     neutro, porque é ausência de dado, não uma terceira categoria. */
+  --prev-voce: #2a78d6;
+  --prev-empresa: #b5347e;
+  --prev-rend: #4a9a5e;
+  --prev-ninf: #8a9586;
 }
 
 /* Dark mode: escolha manual ([data-theme="dark"]) ou preferência do sistema. */
@@ -280,6 +287,12 @@
   --perf-5: #9085e9;
   --perf-6: #c98500;
   --perf-entered: var(--ink);
+  /* Validados sobre o --card escuro: ΔE CVD ≥ 8,1, contraste ≥ 3:1. O verde do claro
+     saía da faixa de luminosidade no escuro; este é um degrau dele. */
+  --prev-voce: #3987e5;
+  --prev-empresa: #cf4f95;
+  --prev-rend: #52a666;
+  --prev-ninf: #6f7c6c;
 }
 
 * {
@@ -692,8 +705,11 @@ select {
   padding-left: calc(8px + env(safe-area-inset-left));
   padding-right: calc(8px + env(safe-area-inset-right));
 }
+/* Largura pelo conteúdo, e o que sobra dividido igual: com cinco abas em 360px, partes
+   iguais davam 58px a cada uma e "Previdência" (66px) saía cortada, enquanto "Alvo"
+   ocupava 25 dos seus 58. */
 .tab {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 52px;
   background: none;
@@ -748,7 +764,7 @@ select {
     transition: none;
   }
 }
-/* Sem nowrap: em 360px, quatro rótulos + ícone não cabem, e o `flex: 1` só encolhe até
+/* Sem nowrap: em 360px, cinco rótulos + ícone não cabem, e o `flex: 1` só encolhe até
    o tamanho do texto. Aqui o rótulo pode reticenciar em vez de estourar a barra. */
 .tab-label {
   overflow: hidden;
@@ -3411,7 +3427,7 @@ select {
   :root {
     --page-max: 1120px;
   }
-  /* Quatro abas esticadas em 1120px viravam alvos de 280px com o rótulo perdido no meio. */
+  /* Abas esticadas em 1120px viravam alvos de 280px com o rótulo perdido no meio. */
   .tab {
     flex: 0 0 auto;
     padding: 14px 20px;
@@ -3525,4 +3541,226 @@ select {
       opacity 0.15s,
       transform 0.15s;
   }
+}
+
+/* ===== Previdência ===== */
+/* Fio da cor do card entre as camadas empilhadas: separa sem depender só da cor. */
+.prev-band {
+  stroke: none;
+}
+.prev-sep {
+  fill: none;
+  stroke: var(--card);
+  stroke-width: 1.5;
+}
+.prev-loss {
+  fill: color-mix(in oklab, var(--danger) 30%, transparent);
+}
+.prev-bar.bar-dim,
+.prev-bar-projected.bar-dim {
+  opacity: 0.45;
+}
+.prev-hatch-line {
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.prev-reajuste {
+  font-weight: 600;
+  fill: var(--ink);
+}
+.prev-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: var(--fs-12);
+  color: var(--muted);
+}
+.prev-legend li,
+.prev-split > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+/* Amostra hachurada: a mesma textura do saldo de abertura no gráfico. */
+.prev-swatch-hatch {
+  background: repeating-linear-gradient(
+    45deg,
+    currentColor 0 2px,
+    color-mix(in oklab, currentColor 22%, transparent) 2px 5px
+  );
+}
+.prev-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 4px 0 2px;
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
+.prev-growth-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-13);
+}
+.prev-proj-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--fs-14);
+}
+.prev-ir {
+  padding: 12px 14px;
+  font-size: var(--fs-14);
+}
+.prev-empty {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.prev-accounts {
+  margin-top: 14px;
+}
+.prev-account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+.prev-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin: 0;
+}
+.prev-metrics > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 96px;
+  font-size: var(--fs-14);
+}
+.prev-metrics dt {
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+.prev-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.prev-funds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prev-fund {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-soft);
+}
+.prev-fund-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+}
+.prev-fund-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.prev-inline-link {
+  font-size: inherit;
+  padding: 0;
+  min-height: 0;
+}
+.prev-cnpj {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.prev-growth {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prev-growth h4,
+.prev-entries h4 {
+  margin: 0;
+  font-size: var(--fs-14);
+}
+.prev-reajustes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums;
+}
+.prev-growth-field {
+  max-width: 260px;
+}
+.prev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.prev-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.prev-import {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+}
+.prev-import-report {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  font-size: var(--fs-14);
+}
+.prev-import-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--fs-13);
+  overflow-wrap: anywhere;
+}
+.prev-import-actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+/* Interruptor da Carteira: abaixo do total, porque é o total que ele muda. */
+.pf-pension-toggle {
+  margin-top: 8px;
+  align-self: flex-start;
+}
+/* Seletor de conta: os nomes são longos ("Santander · Empresa"); quebra em linhas em vez
+   de esconder a última conta atrás de uma rolagem lateral. */
+.prev-seg-wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.prev-seg-wrap .seg-btn {
+  flex: 1 1 auto;
 }
