@@ -39,6 +39,42 @@ def _duracao(dias: int) -> str:
     return f"{semanas} semana{'s' if semanas != 1 else ''}"
 
 
+async def _with_pension(pontos: List[Dict]) -> tuple[List[Dict], bool]:
+    """Os pontos da janela com a previdência somada — calculado na LEITURA.
+
+    A série semanal é congelada e não sabe da previdência; o interruptor da Carteira não
+    pode reescrevê-la. Então, para cada semana: o valor ganha a previdência no domingo, os
+    fluxos ganham os aportes dela (os da empresa incluídos: é dinheiro que entrou, não
+    rendimento) e o retorno do período é refeito pelo mesmo Dietz da captura. Sem
+    previdência, o refeito é idêntico ao gravado.
+    """
+    from app.services import pension_service
+
+    datas = [date.fromisoformat(w["week_end"]) for w in pontos]
+    extra = await pension_service.overlay(get_db(), datas)
+    if not extra["any"]:
+        return pontos, False
+    out: List[Dict] = []
+    for i, w in enumerate(pontos):
+        fim = datas[i]
+        p = extra["values"].get(fim.isoformat(), 0.0)
+        novo = {**w, "total_value": round(float(w["total_value"]) + p, 2), "pension_value": p}
+        if i > 0:
+            ini = datas[i - 1]
+            try:
+                fluxos = json.loads(w["flows_json"] or "[]")
+            except (TypeError, ValueError):
+                fluxos = []
+            fluxos += twr.flows_between(extra["flows"], ini, fim)
+            periodo = twr.period_return(out[i - 1]["total_value"], novo["total_value"],
+                                        fluxos, ini, fim)
+            novo["flows_json"] = json.dumps(fluxos)
+            novo["twr_period"] = periodo["r"]
+            novo["flow_net"] = periodo["net"]
+        out.append(novo)
+    return out, True
+
+
 def _rf_estimada(semana: Dict) -> Optional[Dict]:
     """A estimativa da renda fixa gravada no ponto, se houver. Ponto antigo ou detalhe
     ilegível conta como "tudo medido": é o que ele era quando foi gravado."""
@@ -58,6 +94,7 @@ def _rf_estimada(semana: Dict) -> Optional[Dict]:
 @router.get("/performance", response_model=PerformanceResponse)
 async def performance(
     window: str = Query("all", pattern="^(3m|6m|12m|all)$"),
+    include_pension: bool = Query(False),
 ) -> PerformanceResponse:
     db = get_db()
     settings = get_settings()
@@ -88,6 +125,10 @@ async def performance(
     else:
         pontos = todas
 
+    com_previdencia = False
+    if include_pension:
+        pontos, com_previdencia = await _with_pension(pontos)
+
     # O TWR guardado é acumulado desde o INÍCIO da série. Para a janela, reencadeamos os
     # retornos de período — é por isso que `twr_period` é gravado junto do acumulado.
     rebase = twr.chain([w["twr_period"] for w in pontos[1:]])
@@ -112,6 +153,7 @@ async def performance(
             flow_net=w["flow_net"], twr_period=w["twr_period"], twr_cumulative=acc,
             rf_estimated=rf_est["increment"] if rf_est else None,
             rf_estimates=rf_est["contas"] if rf_est else [],
+            pension_value=w.get("pension_value"),
         ))
 
     # Índices, todos rebaseados no primeiro ponto da janela — é o que faz as curvas
@@ -218,6 +260,7 @@ async def performance(
         start_value=valor_inicial, current_value=valor_final,
         market_gain=from_cents(to_cents(valor_final) - to_cents(valor_inicial) - investido),
         window=window, gaps=buracos, warnings=warnings,
+        pension_included=com_previdencia,
     )
 
 

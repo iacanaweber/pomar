@@ -70,6 +70,11 @@ class PreferencesBody(BaseModel):
     reserve_months: Optional[float] = Field(
         None, gt=0, le=120, description="Quantos meses de custo o piso cobre."
     )
+    pension_in_portfolio: Optional[bool] = Field(
+        None,
+        description="Se a previdência privada entra no total, no Rendimento e na Projeção "
+        "da Carteira. Nunca entra no Alvo nem no Plantar.",
+    )
 
     @field_validator("reserve_floor_date")
     @classmethod

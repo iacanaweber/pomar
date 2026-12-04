@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from app.cache.store import Cache
 from app.clients.brapi import BrapiClient
+from app.clients.cvm import CvmClient
 from app.clients.ghostfolio import GhostfolioClient
 from app.clients.sgs_bcb import SgsClient
 from app.config import get_settings
@@ -36,3 +37,8 @@ def get_brapi() -> BrapiClient:
 @lru_cache
 def get_sgs() -> SgsClient:
     return SgsClient(get_cache())
+
+
+@lru_cache
+def get_cvm() -> CvmClient:
+    return CvmClient()

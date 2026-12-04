@@ -11,7 +11,9 @@ import asyncio
 import os
 import sqlite3
 from datetime import datetime, timezone
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Iterable, Optional, TypeVar
+
+T = TypeVar("T")
 
 # Migrações versionadas: cada item é (versão, SQL). Para evoluir o schema, ADICIONE uma
 # nova entrada — nunca edite uma já aplicada. O schema completo (incl. tabelas usadas só
@@ -345,6 +347,111 @@ _MIGRATIONS: list[tuple[int, str]] = [
         ALTER TABLE preferences ADD COLUMN reserve_months       REAL;
         """,
     ),
+    (
+        15,
+        # v15: previdência privada (PGBL/VGBL). Conta → fundos → saldos e movimentos.
+        #
+        # Os dados chegam de extratos lidos à mão (ver previdencia/README.md) por uma
+        # importação idempotente; por isso cada tabela tem a chave que deduplica.
+        #
+        # * `pension_balances` são MEDIÇÕES (saldo de abertura, de fechamento, informado):
+        #   âncoras do valor, nunca fluxo. `pension_movements` são fluxos (contribuição,
+        #   portabilidade, resgate).
+        # * `origin` separa o dinheiro do participante ('employee') do da empresa
+        #   ('employer'); 'unknown' é o extrato que não diz de quem é.
+        # * Cota e quantidade de cotas são opcionais: o Santander dá as duas, o Itaú só a
+        #   cota do dia no detalhamento do saldo.
+        # * `aggregate` = 1 marca um total de período sem o detalhe mensal (o Itaú mostra
+        #   o ano anterior só somado).
+        # * O índice único de movimentos não usa coluna anulável: NULL não colide em
+        #   UNIQUE do SQLite, e a reimportação do Itaú duplicaria tudo.
+        # * `pension_quotes` é a cota diária pública da CVM, por CNPJ (só dígitos).
+        #
+        # `pension_in_portfolio` nasce 0: nada muda na Carteira até o usuário ligar.
+        """
+        CREATE TABLE IF NOT EXISTS pension_accounts (
+            id               INTEGER PRIMARY KEY AUTOINCREMENT,
+            key              TEXT NOT NULL UNIQUE,
+            name             TEXT NOT NULL,
+            institution      TEXT,
+            sponsor          TEXT,
+            plan_type        TEXT,
+            tax_regime       TEXT,
+            start_date       TEXT,
+            retirement_date  TEXT,
+            income_type      TEXT,
+            income_factor    REAL,
+            growth_mode      TEXT NOT NULL DEFAULT 'auto',
+            growth_custom    REAL,
+            archived         INTEGER NOT NULL DEFAULT 0,
+            created_at       TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS pension_funds (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_id    INTEGER NOT NULL REFERENCES pension_accounts(id) ON DELETE CASCADE,
+            key           TEXT NOT NULL,
+            name          TEXT NOT NULL,
+            cnpj          TEXT,
+            admin_fee     REAL,
+            returns_json  TEXT,
+            UNIQUE (account_id, key)
+        );
+
+        CREATE TABLE IF NOT EXISTS pension_statements (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_id    INTEGER NOT NULL REFERENCES pension_accounts(id) ON DELETE CASCADE,
+            source        TEXT NOT NULL,
+            period_start  TEXT,
+            period_end    TEXT NOT NULL,
+            issued        TEXT,
+            file          TEXT,
+            imported_at   TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS pension_movements (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            fund_id       INTEGER NOT NULL REFERENCES pension_funds(id) ON DELETE CASCADE,
+            statement_id  INTEGER REFERENCES pension_statements(id) ON DELETE CASCADE,
+            origin        TEXT NOT NULL,
+            kind          TEXT NOT NULL,
+            date          TEXT NOT NULL,
+            quota_date    TEXT,
+            amount        REAL NOT NULL,
+            quota         REAL,
+            quotas        REAL,
+            aggregate     INTEGER NOT NULL DEFAULT 0,
+            period_start  TEXT,
+            description   TEXT,
+            created_at    TEXT
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_pension_movement
+            ON pension_movements(fund_id, origin, kind, date, amount, aggregate);
+
+        CREATE TABLE IF NOT EXISTS pension_balances (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            fund_id       INTEGER NOT NULL REFERENCES pension_funds(id) ON DELETE CASCADE,
+            statement_id  INTEGER REFERENCES pension_statements(id) ON DELETE CASCADE,
+            origin        TEXT NOT NULL,
+            date          TEXT NOT NULL,
+            amount        REAL NOT NULL,
+            quota         REAL,
+            quotas        REAL,
+            role          TEXT NOT NULL DEFAULT 'reported',
+            created_at    TEXT,
+            UNIQUE (fund_id, origin, date)
+        );
+
+        CREATE TABLE IF NOT EXISTS pension_quotes (
+            cnpj   TEXT NOT NULL,
+            date   TEXT NOT NULL,
+            quota  REAL NOT NULL,
+            PRIMARY KEY (cnpj, date)
+        );
+
+        ALTER TABLE preferences ADD COLUMN pension_in_portfolio INTEGER NOT NULL DEFAULT 0;
+        """,
+    ),
 ]
 
 
@@ -451,6 +558,33 @@ class Database:
         cur = self._conn.execute(sql, params)
         self._conn.commit()
         return int(cur.lastrowid or 0)
+
+    async def transaction(
+        self, fn: Callable[[sqlite3.Connection], T], commit: bool = True
+    ) -> T:
+        """Roda `fn(conn)` numa transação ÚNICA, serializada pelo lock.
+
+        Para escritas de várias linhas que só fazem sentido juntas (a importação de um
+        extrato): ou tudo entra, ou nada. Com `commit=False` a transação é desfeita no fim
+        mesmo dando certo, e é assim que o `dry_run` conta o que entraria sem gravar.
+        """
+        await self.ensure_ready()
+        async with self._lock:
+            return await asyncio.to_thread(self._run_transaction, fn, commit)
+
+    def _run_transaction(self, fn: Callable[[sqlite3.Connection], T], commit: bool) -> T:
+        assert self._conn is not None
+        self._conn.execute("BEGIN")
+        try:
+            out = fn(self._conn)
+        except Exception:
+            self._conn.rollback()
+            raise
+        if commit:
+            self._conn.commit()
+        else:
+            self._conn.rollback()
+        return out
 
     async def fetchone(self, sql: str, params: Iterable[Any] = ()) -> Optional[dict]:
         await self.ensure_ready()

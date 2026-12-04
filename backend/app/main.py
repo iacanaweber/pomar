@@ -23,6 +23,7 @@ from app.api import (
     routes_labels,
     routes_market,
     routes_meta,
+    routes_pension,
     routes_performance,
     routes_plan,
     routes_portfolio,
@@ -140,6 +141,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(routes_fixed_income.router, prefix="/api", tags=["fixed-income"])
     app.include_router(routes_labels.router, prefix="/api", tags=["labels"])
     app.include_router(routes_performance.router, prefix="/api", tags=["performance"])
+    app.include_router(routes_pension.router, prefix="/api", tags=["pension"])
 
     @app.get("/api")
     async def root() -> dict:

@@ -35,6 +35,9 @@ class WeeklyPoint(BaseModel):
         "atualização projetados até o domingo. None quando tudo foi medido.",
     )
     rf_estimates: List[RfEstimate] = Field(default_factory=list)
+    pension_value: Optional[float] = Field(
+        None, description="Previdência somada ao ponto (BRL), quando incluída."
+    )
 
 
 class BenchmarkSeries(BaseModel):
@@ -95,6 +98,9 @@ class PerformanceResponse(BaseModel):
         "proventos e o rendimento da renda fixa.",
     )
     window: str = Field("all", description="Janela pedida: '3m' | '6m' | '12m' | 'all'.")
+    pension_included: bool = Field(
+        False, description="A previdência privada foi somada à carteira nesta resposta."
+    )
     gaps: List[str] = Field(
         default_factory=list, description="Semanas sem captura dentro da série."
     )

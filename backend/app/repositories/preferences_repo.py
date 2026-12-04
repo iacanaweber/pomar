@@ -40,6 +40,7 @@ def _defaults(settings: Settings) -> Dict[str, Any]:
         "reserve_floor_mode": "fixed",
         "reserve_monthly_cost": None,
         "reserve_months": None,
+        "pension_in_portfolio": False,
     }
 
 
@@ -85,6 +86,7 @@ def _row_to_prefs(row: Dict[str, Any], settings: Settings) -> Dict[str, Any]:
             "reserve_months": (
                 float(row["reserve_months"]) if row.get("reserve_months") is not None else None
             ),
+            "pension_in_portfolio": bool(row.get("pension_in_portfolio") or 0),
         }
     )
     return base
@@ -134,8 +136,8 @@ async def put(db: Database, prefs: Dict[str, Any], settings: Settings) -> Dict[s
              bazin_target_mode, bazin_target_yield, class_targets_json,
              reserve_floor_amount, reserve_floor_date, reserve_floor_index, legacy_in_total,
              reserve_floor_share, dimension_targets_json, reserve_floor_mode,
-             reserve_monthly_cost, reserve_months, updated_at)
-        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             reserve_monthly_cost, reserve_months, pension_in_portfolio, updated_at)
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             aporte_default=excluded.aporte_default,
             targets_json=excluded.targets_json,
@@ -154,6 +156,7 @@ async def put(db: Database, prefs: Dict[str, Any], settings: Settings) -> Dict[s
             reserve_floor_mode=excluded.reserve_floor_mode,
             reserve_monthly_cost=excluded.reserve_monthly_cost,
             reserve_months=excluded.reserve_months,
+            pension_in_portfolio=excluded.pension_in_portfolio,
             updated_at=excluded.updated_at
         """,
         (
@@ -174,6 +177,7 @@ async def put(db: Database, prefs: Dict[str, Any], settings: Settings) -> Dict[s
             merged["reserve_floor_mode"],
             merged["reserve_monthly_cost"],
             merged["reserve_months"],
+            int(bool(merged["pension_in_portfolio"])),
             datetime.now(timezone.utc).isoformat(),
         ),
     )

@@ -140,6 +140,58 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "erro que só aparece tarde. É uma linha reta: a bolsa não sobe assim, e a ordem dos "
         "anos ruins pesa perto da retirada. Antes de IR.",
     },
+    "prev_evolucao": {
+        "label": "Evolução da previdência",
+        "definition": "O saldo da previdência separado no que entrou do seu bolso, no que a "
+        "empresa depositou e no que rendeu. A parte hachurada é o saldo que já existia quando "
+        "o acompanhamento começou (o primeiro extrato): ele é seu ou da empresa, mas o extrato "
+        "não diz quanto dele foi aporte e quanto foi rendimento.",
+        "source": "extratos importados: cotas × cota do dia (a da CVM quando o fundo tem CNPJ, "
+        "a do extrato quando não), a partir do último saldo informado",
+        "interpretation": "A contribuição da empresa é aporte, não rendimento. Depois do último "
+        "extrato, os aportes seguem previstos (o último valor, no dia de costume) até o "
+        "próximo extrato substituí-los.",
+    },
+    "prev_aportes": {
+        "label": "Aportes na previdência",
+        "definition": "O que entrou por mês, seu e da empresa. Os reajustes marcados são os "
+        "degraus do valor mensal; degraus a menos de 90 dias um do outro contam como um só.",
+        "source": "extratos importados. No Itaú o extrato não diz de quem é a contribuição: "
+        "ela é rateada pela proporção do saldo do fundo entre você e a empresa (origem "
+        "inferida).",
+        "interpretation": "Degrau acima de 20% parece mudança do percentual de contribuição, "
+        "não reajuste de salário, e fica fora do crescimento usado na projeção.",
+    },
+    "prev_crescimento": {
+        "label": "Crescimento dos aportes",
+        "definition": "Quanto o aporte mensal cresce por ano ACIMA da inflação. Na projeção, "
+        "0% quer dizer que o aporte só acompanha o IPCA.",
+        "source": "calculado: o aporte do fim contra o do começo, descontado o IPCA do "
+        "período (SGS 433), anualizado. Mudança de percentual de contribuição fica de fora.",
+        "interpretation": "Automático usa 0% até a conta ter dois reajustes ou 24 meses de "
+        "aporte: um reajuste só, levado até a aposentadoria, vira a projeção otimista que "
+        "não se quer. Você pode escolher outro valor.",
+    },
+    "prev_projecao": {
+        "label": "Projeção da previdência",
+        "definition": "O saldo de hoje mais os aportes (seus e da empresa), crescendo pelo "
+        "crescimento escolhido, rendendo a uma taxa fixa acima da inflação (2%, 3,5% ou 5% ao "
+        "ano), em reais de hoje.",
+        "source": "calculado: juros compostos mensais, aporte no fim do mês; depois da data "
+        "de saída o aporte para e o saldo só rende",
+        "interpretation": "As mesmas faixas da Projeção da Carteira, nunca o rendimento "
+        "passado do fundo. Antes de IR: no PGBL o imposto incide sobre o valor TODO do "
+        "benefício (tabela progressiva ou regressiva, a do plano).",
+    },
+    "fator_renda": {
+        "label": "Fator de renda",
+        "definition": "Quanto de renda mensal vitalícia cada real do saldo compra na saída, "
+        "pela tábua do plano. Fator 0,003 = R$ 3,00 por mês a cada R$ 1.000.",
+        "source": "extrato do plano (detalhes do plano de acumulação)",
+        "interpretation": "É a tábua contratada hoje; a seguradora pode revê-la até a saída. "
+        "Compare com a régua de 3,5% ao ano, que não depende de seguradora mas também não é "
+        "vitalícia.",
+    },
     "ritmo_aporte": {
         "label": "Ritmo de aporte",
         "definition": "Quanto dinheiro novo entrou por mês, em média, nos últimos 12 meses "
