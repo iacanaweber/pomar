@@ -52,6 +52,9 @@ def test_importa_resume_e_historico(client):
     assert conta["opening"]["employee"] == 2000.0
     assert conta["funds"][0]["cnpj"] == "11222333000144"
     assert s["total"] == pytest.approx(conta["value"])
+    # o fundo e a conta aparecem lado a lado: têm de bater no centavo
+    assert sum(f["value"] for f in conta["funds"]) == conta["value"]
+    assert conta["funds"][0]["by_origin"] == conta["by_origin"]
 
     h = client.get(f"/api/pension/history?account_id={conta['id']}").json()
     assert h["points"][0]["date"] == "2025-09-30"

@@ -14,6 +14,7 @@ from app.repositories import last_known_repo
 from app.repositories import pension_repo as repo
 from app.repositories.db import Database
 from app.services import pension as pen
+from app.util import from_cents, to_cents
 
 log = logging.getLogger("pomar.pension")
 
@@ -127,11 +128,13 @@ async def cdi_12m(sgs, today: date) -> Optional[float]:
 
 def _fund_out(fund: Dict[str, Any], pots: Sequence[pen.Pot], curve: pen.Curve,
               today: date, cdi: Optional[float]) -> Dict[str, Any]:
-    por_origem = {o: 0.0 for o in pen.ORIGINS}
+    # Em centavos, pote a pote, como `pen.breakdown`: senão o fundo e a conta, que a tela
+    # mostra lado a lado, divergem em um centavo.
+    por_origem = {o: 0 for o in pen.ORIGINS}
     for pot in pots:
-        v = pen.pot_value(pot, today)
-        if v is not None:
-            por_origem[pot.origin] += v["value"]
+        b = pen.pot_breakdown(pot, today)
+        if b is not None:
+            por_origem[pot.origin] += to_cents(b["value"])
     q = pen.quote_at(curve, today) if curve.points and not curve.synthetic else None
     if q is None:
         fonte = "none"
@@ -147,8 +150,8 @@ def _fund_out(fund: Dict[str, Any], pots: Sequence[pen.Pot], curve: pen.Curve,
     return {
         "id": fund["id"], "key": fund["key"], "name": fund["name"], "cnpj": fund.get("cnpj"),
         "admin_fee": fund.get("admin_fee"),
-        "value": round(sum(por_origem.values()), 2),
-        "by_origin": {o: round(v, 2) for o, v in por_origem.items()},
+        "value": from_cents(sum(por_origem.values())),
+        "by_origin": {o: from_cents(v) for o, v in por_origem.items()},
         # A cota do DIA do ponto real, não a projetada até hoje: o rótulo diz "cota de
         # 03/12", e o valor tem de ser o daquele dia.
         "quota": (
