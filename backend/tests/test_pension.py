@@ -287,6 +287,83 @@ def test_modo_escolhido_vence_o_automatico():
     assert g["used"] == 0.015
 
 
+def test_mes_quebrado_no_comeco_nao_e_reajuste():
+    """O plano que começa no meio do mês cobra só os dias corridos no 1º aporte."""
+    assert pen.reajustes(_serie([84.0] + [100.0] * 11), _ipca()) == []
+
+
+def test_crescimento_inferido_e_a_media_real_dos_reajustes():
+    """Dois reajustes de 8% com IPCA de ~5%: ~3% real ao ano, e não o que as pontas da
+    série dariam (dois reajustes divididos por só 21 meses de inflação)."""
+    valores = [84.0] + [100.0] * 9 + [108.0] * 12 + [116.64]
+    g = pen.growth({"growth_mode": "auto"}, _serie(valores), _ipca(0.4))
+    real = 1.08 / 1.004 ** 12 - 1
+    assert g["used"] == pytest.approx(real, abs=1e-6)
+    pontas = (1.1664 / 1.004 ** 21) ** (12 / 21) - 1
+    assert g["used"] < pontas - 0.01
+
+
+# --- escada do percentual -------------------------------------------------------------
+
+
+def _conta_escada(valores_nov, rate=3.0, since="2025-11", cap=8.0, step=1.0):
+    """Aporte de 20 por origem de fev a out/2025 e `valores_nov` em novembro."""
+    acc, funds = _conta(
+        [{"origin": o, "date": "2025-01-21", "amount": 2000.0, "quota": 2.0,
+          "quotas": 1000.0, "role": "opening"} for o in ("employee", "employer")],
+        [_mov(o, f"2025-{m:02d}-19", 20.0 if m < 11 else valores_nov)
+         for m in range(2, 12) for o in ("employee", "employer")],
+        cvm=_curva_mensal(meses=12),
+    )
+    acc.update(ladder_rate=rate, ladder_since=since, ladder_step=step, ladder_cap=cap)
+    return acc, funds
+
+
+def test_degrau_que_o_extrato_ainda_nao_mostra_escala_o_previsto():
+    """Subiu para 3% em novembro, mas o aporte de novembro ainda saiu a 2%."""
+    acc, funds = _conta_escada(20.0)
+    p = pen.prepare(acc, funds, today=date(2026, 1, 25))
+    previstos = [m for m in p.movements if m.get("projected")]
+    assert {m["amount"] for m in previstos} == {30.0}
+    assert len(previstos) == 4  # dez e jan, das duas origens
+    assert pen.monthly_level(p) == {"employee": 30.0, "employer": 30.0, "unknown": 0.0}
+    lad = pen.ladder_summary(p, date(2026, 1, 25))
+    assert (lad["now"], lad["data_rate"], lad["data_month"]) == (3.0, 2.0, "2025-11")
+    assert lad["steps"][0] == {"month": "2026-11", "rate": 4.0}
+    assert lad["steps"][-1] == {"month": "2030-11", "rate": 8.0}
+
+
+def test_degrau_que_ja_aparece_no_extrato_nao_escala_de_novo():
+    acc, funds = _conta_escada(30.0)
+    p = pen.prepare(acc, funds, today=date(2026, 1, 25))
+    assert {m["amount"] for m in p.movements if m.get("projected")} == {30.0}
+    assert pen.ladder_summary(p, date(2026, 1, 25))["data_rate"] == 3.0
+
+
+def test_previsto_sobe_no_degrau_seguinte():
+    acc, funds = _conta_escada(30.0)
+    p = pen.prepare(acc, funds, today=date(2026, 12, 25))
+    novembro = [m for m in p.movements if m.get("projected") and m["date"] >= "2026-11"]
+    assert {m["amount"] for m in novembro} == {40.0}
+
+
+def test_degrau_pequeno_da_escada_e_mudanca_de_percentual_e_reajuste_nao():
+    """De 7% para 8% é +14%, abaixo do corte de 20%: só a escada o reconhece. Um reajuste
+    de salário de 8% em maio, longe do mês do degrau, segue reajuste."""
+    acc = {"ladder_rate": 8.0, "ladder_since": "2025-11", "ladder_step": 1.0, "ladder_cap": 8.0}
+    valores = [70.0] * 4 + [75.6] * 6 + [86.4] * 3  # jan/25; mai +8%; nov 7%→8%
+    rs = pen.reajustes(_serie(valores, inicio=(2025, 1)), _ipca(), acc)
+    assert [(r["month"], r["rate_change"]) for r in rs] == [("2025-05", False), ("2025-11", True)]
+
+
+def test_conta_no_teto_nao_tem_degrau():
+    acc, funds = _conta_escada(20.0, rate=8.0, cap=8.0, since="2024-11")
+    p = pen.prepare(acc, funds, today=date(2026, 1, 25))
+    lad = pen.ladder_summary(p, date(2026, 1, 25))
+    assert lad["steps"] == [] and lad["data_rate"] == 8.0
+    assert {m["amount"] for m in p.movements if m.get("projected")} == {20.0}
+
+
 # --- histórico ----------------------------------------------------------------------
 
 
@@ -300,6 +377,9 @@ def test_historico_por_fim_de_mes_desde_a_primeira_ancora():
     ]
     assert pts[0]["contributed"]["employee"] == 0.0
     assert pts[-1]["contributed"]["employee"] == 1000.0  # fev e mar; o de abril é dia 21
+    assert pts[-1]["by_account"] == {"1": pts[-1]["value"]}
+    aportes = pen.monthly_contributions([p])
+    assert aportes[0]["by_account"] == {"1": aportes[0]["by_origin"]["employee"] * 2}
 
 
 def test_ir_do_ano_soma_so_o_participante():

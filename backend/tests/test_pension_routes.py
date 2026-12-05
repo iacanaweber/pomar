@@ -90,6 +90,25 @@ def test_crescimento_escolhido_na_conta(client):
     assert g["mode"] == "custom" and g["used"] == 0.01
 
 
+def test_escada_grava_aparece_no_resumo_e_sai_com_null(client):
+    client.post("/api/pension/import", json=extrato_rico())
+    conta = client.get("/api/pension/summary").json()["accounts"][0]
+    assert conta["ladder"] is None
+    url = f"/api/pension/accounts/{conta['id']}"
+    ruim = client.patch(url, json={"ladder": {"rate": 5, "since": "2025-11", "cap": 4}})
+    assert ruim.status_code == 422  # teto abaixo do percentual de hoje
+    ok = client.patch(url, json={"ladder": {"rate": 3, "since": "2025-11", "step": 1, "cap": 8}})
+    assert ok.status_code == 204
+    lad = client.get("/api/pension/summary").json()["accounts"][0]["ladder"]
+    assert (lad["rate"], lad["since"], lad["step"], lad["cap"]) == (3, "2025-11", 1, 8)
+    assert lad["steps"][-1]["rate"] == 8
+    # mexer em outro campo não leva a escada junto
+    client.patch(url, json={"name": "Outro nome"})
+    assert client.get("/api/pension/summary").json()["accounts"][0]["ladder"] is not None
+    assert client.patch(url, json={"ladder": None}).status_code == 204
+    assert client.get("/api/pension/summary").json()["accounts"][0]["ladder"] is None
+
+
 def test_lancamento_manual_e_listagem(client):
     client.post("/api/pension/import", json=extrato_pobre())
     conta = client.get("/api/pension/summary").json()["accounts"][0]

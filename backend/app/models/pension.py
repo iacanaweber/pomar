@@ -253,6 +253,7 @@ class PensionAccountOut(BaseModel):
     inferred_origin: bool = Field(
         False, description="Há aporte cuja origem foi rateada pelo saldo do fundo."
     )
+    ladder: Optional[PensionLadder] = None
     monthly: PensionByOrigin = Field(default_factory=PensionByOrigin, description="Aporte mensal atual.")
     growth: PensionGrowth
     funds: List[PensionFundOut] = Field(default_factory=list)
@@ -282,11 +283,17 @@ class PensionHistoryPoint(BaseModel):
     contributed: PensionByOrigin
     returns: float
     estimated: bool = False
+    by_account: Dict[str, float] = Field(
+        default_factory=dict, description="Valor de cada conta (chave: id da conta)."
+    )
 
 
 class PensionMonthContribution(BaseModel):
     month: str
     by_origin: PensionByOrigin
+    by_account: Dict[str, float] = Field(
+        default_factory=dict, description="Aporte de cada conta (chave: id da conta)."
+    )
     projected: bool = False
     inferred: bool = False
 
@@ -296,6 +303,53 @@ class PensionHistory(BaseModel):
     contributions: List[PensionMonthContribution] = Field(default_factory=list)
 
 
+class PensionLadderIn(BaseModel):
+    """Escada do percentual de contribuição. Percentuais em %: 3 é 3% do salário."""
+
+    rate: float = Field(..., gt=0, le=100, description="Percentual de hoje.")
+    since: str = Field(..., description="Mês em que o percentual de hoje passou a valer.")
+    step: float = Field(1.0, ge=0, le=20, description="Quanto sobe por ano (p.p.).")
+    cap: float = Field(..., gt=0, le=100, description="Teto do percentual.")
+
+    @field_validator("since")
+    @classmethod
+    def _mes(cls, v: str) -> str:
+        v = v.strip()[:7]
+        try:
+            date.fromisoformat(v + "-01")
+        except ValueError as exc:
+            raise ValueError("mês inválido; use 'aaaa-mm'.") from exc
+        return v
+
+    @field_validator("cap")
+    @classmethod
+    def _teto(cls, v: float, info) -> float:
+        rate = info.data.get("rate")
+        if rate is not None and v < rate:
+            raise ValueError("o teto não pode ser menor que o percentual de hoje.")
+        return v
+
+
+class PensionLadderStep(BaseModel):
+    month: str
+    rate: float
+
+
+class PensionLadder(BaseModel):
+    rate: float
+    since: str
+    step: float
+    cap: float
+    now: float = Field(..., description="Percentual do mês de hoje.")
+    data_rate: Optional[float] = Field(
+        None, description="Percentual do último aporte real (o extrato pode estar um degrau atrás)."
+    )
+    data_month: Optional[str] = None
+    steps: List[PensionLadderStep] = Field(
+        default_factory=list, description="Degraus daqui até o teto."
+    )
+
+
 class PensionAccountPatch(BaseModel):
     name: Optional[str] = Field(None, min_length=1)
     retirement_date: Optional[str] = None
@@ -303,6 +357,9 @@ class PensionAccountPatch(BaseModel):
     growth_mode: Optional[GrowthMode] = None
     growth_custom: Optional[float] = Field(None, gt=-0.2, lt=0.2)
     archived: Optional[bool] = None
+    ladder: Optional[PensionLadderIn] = Field(
+        None, description="A escada do percentual; `null` explícito tira a escada."
+    )
 
     _d = field_validator("retirement_date")(classmethod(lambda cls, v: _iso(v)))
 

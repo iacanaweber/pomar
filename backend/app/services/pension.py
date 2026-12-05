@@ -30,7 +30,15 @@ não mexem no retorno medido.
 de 90 dias viram um só; degrau acima de 20% parece mudança do percentual de contribuição e
 fica fora da inferência. O padrão da projeção é 0% real (o aporte só repõe a inflação) até
 a conta ter dois reajustes ou 24 meses de dado: um degrau só, anualizado até a
-aposentadoria, é exatamente a projeção otimista que não se quer.
+aposentadoria, é exatamente a projeção otimista que não se quer. O primeiro aporte de um
+pote, quando menor que o segundo, é mês quebrado (o plano começou no meio do mês) e não
+conta como degrau.
+
+**Escada do percentual.** Há plano em que o percentual de contribuição sobe sozinho (1 p.p.
+por ano até 8% do salário, e a empresa acompanha). A escada é da conta: o percentual de
+hoje, desde quando vale, o degrau e o teto. O aporte previsto e o projetado escalam pela
+razão entre o percentual do mês e o do último aporte real — que é o de hoje quando o
+degrau já aparece no extrato, e o anterior quando ainda não.
 """
 from __future__ import annotations
 
@@ -39,7 +47,7 @@ import calendar
 import statistics
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from app.util import from_cents, to_cents
 
@@ -55,6 +63,7 @@ MERGE_DAYS = 90  # degraus mais próximos que isso são um reajuste só
 RATE_CHANGE = 0.20  # degrau maior que isso parece mudança do percentual de contribuição
 MIN_REAJUSTES = 2
 MIN_MONTHS = 24
+LADDER_TOLERANCE = 0.06  # degrau da escada no extrato: razão esperada ± 6% (reajuste junto)
 
 
 def _d(v: Any) -> date:
@@ -225,8 +234,11 @@ def split_unknown(
 def projected_contributions(
     movements: Sequence[Dict[str, Any]], data_until: date, today: date,
     retirement: Optional[date] = None,
+    factor: Optional[Callable[[str], float]] = None,
 ) -> List[Dict[str, Any]]:
-    """Aportes previstos de UM fundo, por origem, entre o último dado real e hoje."""
+    """Aportes previstos de UM fundo, por origem, entre o último dado real e hoje.
+
+    `factor(mês)` escala o último valor real — a escada do percentual."""
     out: List[Dict[str, Any]] = []
     for origem in ORIGINS:
         contribs = sorted(
@@ -252,7 +264,10 @@ def projected_contributions(
                 continue  # dentro do período já coberto por extrato: não se inventa passado
             out.append({
                 "origin": origem, "kind": "contribution", "date": quando.isoformat(),
-                "quota_date": None, "amount": float(ultimo["amount"]), "quota": None,
+                "quota_date": None,
+                "amount": _round2(float(ultimo["amount"]) * (factor(month_key(quando))
+                                                              if factor else 1.0)),
+                "quota": None,
                 "quotas": None, "aggregate": False, "projected": True,
                 "inferred": bool(ultimo.get("inferred")),
             })
@@ -282,6 +297,7 @@ class Prepared:
     curves: Dict[int, Curve]  # por fundo
     movements: List[Dict[str, Any]]  # todos (com agregados e previstos), com fund_id
     data_until: Optional[date]
+    today: Optional[date] = None
 
 
 def statement_quotes(
@@ -315,16 +331,22 @@ def prepare(
         fins += [_d(s["period_end"]) for s in f.get("statements", [])]
     data_until = max(fins) if fins else None
 
+    reais = [
+        split_unknown([{**m, "fund_id": f["fund"]["id"]} for m in f["movements"]], f["balances"])
+        for f in funds
+    ]
+    fator = ladder_factor(account, [m for ms in reais for m in ms])
+
     pots: List[Pot] = []
     curves: Dict[int, Curve] = {}
     todos: List[Dict[str, Any]] = []
-    for f in funds:
+    for f, movs in zip(funds, reais):
         fund = f["fund"]
-        brutos = [{**m, "fund_id": fund["id"]} for m in f["movements"]]
-        movs = split_unknown(brutos, f["balances"])
         if data_until is not None:
-            movs += [{**m, "fund_id": fund["id"]}
-                     for m in projected_contributions(movs, data_until, today, retirement)]
+            movs = movs + [
+                {**m, "fund_id": fund["id"]}
+                for m in projected_contributions(movs, data_until, today, retirement, fator)
+            ]
         fallback = (fund.get("returns") or {}).get("12m")
         curve = build_curve(f.get("cvm", []), statement_quotes(f["balances"], movs), fallback)
         if not curve.points:
@@ -347,7 +369,7 @@ def prepare(
                          "quota": None, "quotas": 0.0, "role": "opening"}]
             if bals or mv:
                 pots.append(Pot(fund["id"], origem, bals, mv, curve))
-    return Prepared(account, pots, curves, todos, data_until)
+    return Prepared(account, pots, curves, todos, data_until, today)
 
 
 def _units(b: Dict[str, Any], curve: Curve) -> Optional[float]:
@@ -476,7 +498,12 @@ def history(prepared: Sequence[Prepared], today: date) -> List[Dict[str, Any]]:
     for t in [min(inicios)] + month_ends(min(inicios), today):
         b = breakdown(prepared, t)
         if b is not None and (not pontos or pontos[-1]["date"] != t.isoformat()):
-            pontos.append({"date": t.isoformat(), **b})
+            por_conta = {}
+            for p in prepared:
+                bp = breakdown([p], t)
+                if bp is not None:
+                    por_conta[str(p.account["id"])] = bp["value"]
+            pontos.append({"date": t.isoformat(), **b, "by_account": por_conta})
     return pontos
 
 
@@ -489,24 +516,30 @@ def monthly_contributions(prepared: Sequence[Prepared]) -> List[Dict[str, Any]]:
             if m["kind"] != "contribution" or m.get("aggregate"):
                 continue
             k = month_key(_d(m["date"]))
-            linha = meses.setdefault(k, {"month": k, "by_origin": _zero(),
+            linha = meses.setdefault(k, {"month": k, "by_origin": _zero(), "by_account": {},
                                          "projected": False, "inferred": False})
             linha["by_origin"][m["origin"]] += float(m["amount"])
+            conta = str(p.account["id"])
+            linha["by_account"][conta] = linha["by_account"].get(conta, 0.0) + float(m["amount"])
             linha["projected"] = linha["projected"] or bool(m.get("projected"))
             linha["inferred"] = linha["inferred"] or bool(m.get("inferred"))
     out = []
     for k in sorted(meses):
         linha = meses[k]
         linha["by_origin"] = {o: _round2(v) for o, v in linha["by_origin"].items()}
+        linha["by_account"] = {c: _round2(v) for c, v in linha["by_account"].items()}
         out.append(linha)
     return out
 
 
 def monthly_level(p: Prepared) -> Dict[str, float]:
-    """Aporte mensal atual por origem: o último valor de cada pote que segue ativo."""
+    """Aporte mensal atual por origem: o último valor de cada pote que segue ativo — no
+    percentual de hoje, quando a conta tem escada."""
     out = _zero()
     if p.data_until is None:
         return out
+    fator = ladder_factor(p.account, p.movements)
+    escala = fator(month_key(p.today or p.data_until)) if fator else 1.0
     aposentou = (
         p.account.get("retirement_date")
         and _d(p.account["retirement_date"]) <= p.data_until
@@ -520,7 +553,7 @@ def monthly_level(p: Prepared) -> Dict[str, float]:
             continue
         ultimo = max(reais, key=lambda m: _d(m["date"]))
         if (p.data_until - _d(ultimo["date"])).days <= ACTIVE_GAP_DAYS:
-            out[pot.origin] += float(ultimo["amount"])
+            out[pot.origin] += float(ultimo["amount"]) * escala
     return {o: _round2(v) for o, v in out.items()}
 
 
@@ -565,6 +598,17 @@ def _level_series(movements: Sequence[Dict[str, Any]]) -> List[Tuple[date, float
          if m["kind"] == "contribution" and not m.get("aggregate") and not m.get("projected")),
         key=lambda m: _d(m["date"]),
     )
+    # Mês quebrado: o primeiro aporte de um pote menor que o segundo é o plano começando
+    # no meio do mês (26/31 do valor cheio), não um reajuste logo no segundo mês.
+    por_pote: Dict[Tuple[Any, str], List[Dict[str, Any]]] = {}
+    for m in reais:
+        por_pote.setdefault((m.get("fund_id"), m["origin"]), []).append(m)
+    quebrados = {
+        id(ms[0]) for ms in por_pote.values()
+        if len(ms) >= 2
+        and float(ms[0]["amount"]) < float(ms[1]["amount"]) * (1.0 - STEP_TOLERANCE)
+    }
+    reais = [m for m in reais if id(m) not in quebrados]
     ultimo: Dict[Tuple[Any, str], Tuple[date, float]] = {}
     serie: List[Tuple[date, float]] = []
     for d in sorted({_d(m["date"]) for m in reais}):
@@ -603,8 +647,10 @@ def _prev_month(k: str, n: int = 1) -> str:
 
 
 def reajustes(
-    movements: Sequence[Dict[str, Any]], ipca_monthly: Dict[str, float]
+    movements: Sequence[Dict[str, Any]], ipca_monthly: Dict[str, float],
+    account: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
+    lad = ladder(account) if account else None
     serie = _level_series(movements)
     degraus: List[Tuple[date, float, float]] = []
     for (d0, v0), (d1, v1) in zip(serie, serie[1:]):
@@ -630,7 +676,7 @@ def reajustes(
             "pct": round(pct, 6),
             "ipca_12m": round(ipca12, 6) if ipca12 is not None else None,
             "real": round((1.0 + pct) / (1.0 + ipca12) - 1.0, 6) if ipca12 is not None else None,
-            "rate_change": abs(pct) > RATE_CHANGE,
+            "rate_change": abs(pct) > RATE_CHANGE or _is_ladder_step(lad, k, 1.0 + pct),
         })
     return out
 
@@ -641,12 +687,22 @@ def growth(
 ) -> Dict[str, Any]:
     """Crescimento REAL ao ano do aporte, e qual deles a projeção usa."""
     serie = _level_series(movements)
-    rs = reajustes(movements, ipca_monthly)
+    rs = reajustes(movements, ipca_monthly, account)
     meses = _months_between(serie[0][0], serie[-1][0]) + 1 if serie else 0
     validos = [r for r in rs if not r["rate_change"]]
 
     inferido: Optional[float] = None
-    if len(serie) >= 2 and meses >= 2:
+    if validos and all(r["real"] is not None for r in validos):
+        # Cada reajuste já vem comparado ao IPCA dos 12 meses antes dele. A média dos
+        # ganhos reais, contando no máximo um reajuste por ano, não anualiza de mais: as
+        # pontas da série (do 1º aporte ao último) pegam dois reajustes e só ~21 meses de
+        # inflação, e isso inflava o crescimento em mais de 1 p.p. ao ano.
+        fator = 1.0
+        for r in validos:
+            fator *= 1.0 + r["real"]
+        anos = max(len(validos), meses / 12.0)
+        inferido = round(fator ** (1.0 / anos) - 1.0, 6)
+    elif len(serie) >= 2 and meses >= 2:
         primeiro, ultimo = serie[0][1], serie[-1][1]
         for r in rs:  # mudança de percentual não é crescimento: tira o degrau dela
             if r["rate_change"]:
@@ -665,6 +721,9 @@ def growth(
     elif inferido is not None and (len(validos) >= MIN_REAJUSTES or meses >= MIN_MONTHS):
         usado = inferido
         motivo = f"inferido de {len(validos)} reajuste(s) em {meses} meses de aporte"
+    elif inferido is None and (len(validos) >= MIN_REAJUSTES or meses >= MIN_MONTHS):
+        usado = 0.0
+        motivo = "sem o IPCA não dá para separar o reajuste da inflação; supõe que o aporte só repõe a inflação"
     else:
         usado = 0.0
         n = len(validos)
@@ -676,6 +735,112 @@ def growth(
     return {
         "mode": modo, "used": round(usado, 6), "inferred": inferido,
         "custom": custom, "reason": motivo, "reajustes": rs, "months_of_data": meses,
+    }
+
+
+# --- escada do percentual -----------------------------------------------------------
+
+
+def _ym(k: str) -> int:
+    return int(k[:4]) * 12 + int(k[5:7]) - 1
+
+
+def _ym_key(n: int) -> str:
+    return f"{n // 12:04d}-{n % 12 + 1:02d}"
+
+
+def ladder(account: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """A escada da conta (percentuais em %: 3.0 é 3% do salário), ou None."""
+    if not account or account.get("ladder_rate") is None or not account.get("ladder_since"):
+        return None
+    rate = float(account["ladder_rate"])
+    return {
+        "rate": rate, "since": str(account["ladder_since"])[:7],
+        "step": float(account.get("ladder_step") or 0.0),
+        "cap": max(rate, float(account.get("ladder_cap") or rate)),
+    }
+
+
+def ladder_rate_at(lad: Dict[str, Any], k: str) -> float:
+    """Percentual do mês `k`: sobe `step` a cada 12 meses de `since`, até o teto. Antes de
+    `since`, desce pela mesma escada."""
+    n = (_ym(k) - _ym(lad["since"])) // 12
+    return max(0.0, min(lad["cap"], lad["rate"] + lad["step"] * n))
+
+
+def _is_ladder_step(lad: Optional[Dict[str, Any]], month: str, ratio: float) -> bool:
+    """O degrau do aporte é um degrau da escada? Tem de cair a até 2 meses de um degrau
+    programado e ter a razão dele (3%→4% é ×4/3): um reajuste de salário de 8% não é."""
+    if not lad or lad["step"] <= 0:
+        return False
+    n = round((_ym(month) - _ym(lad["since"])) / 12)
+    programado = _ym(lad["since"]) + 12 * n
+    if abs(_ym(month) - programado) > 2:
+        return False
+    antes = ladder_rate_at(lad, _ym_key(programado - 1))
+    depois = ladder_rate_at(lad, _ym_key(programado))
+    if antes <= 0 or depois <= antes:
+        return False
+    return abs(ratio / (depois / antes) - 1.0) <= LADDER_TOLERANCE
+
+
+def ladder_data_rate(lad: Dict[str, Any], serie: Sequence[Tuple[date, float]]) -> Optional[float]:
+    """Percentual em que saiu o último aporte REAL. O degrau programado mais recente só
+    conta se aparece no extrato: o aporte do mês do degrau ainda pode sair no percentual
+    velho (sobe para 3% num mês e o aporte daquele mês ainda sai a 2%)."""
+    if not serie:
+        return None
+    k = month_key(serie[-1][0])
+    agora = ladder_rate_at(lad, k)
+    n = (_ym(k) - _ym(lad["since"])) // 12
+    degrau = _ym(lad["since"]) + 12 * n
+    antes = ladder_rate_at(lad, _ym_key(degrau - 1))
+    if antes <= 0 or antes >= agora:
+        return agora or None
+    esperado = agora / antes
+    for (_, v0), (d1, v1) in zip(serie, serie[1:]):
+        if (_ym(month_key(d1)) >= degrau - 1 and v0 > 0
+                and abs((v1 / v0) / esperado - 1.0) <= LADDER_TOLERANCE):
+            return agora
+    return antes
+
+
+def ladder_factor(
+    account: Optional[Dict[str, Any]], movements: Sequence[Dict[str, Any]]
+) -> Optional[Callable[[str], float]]:
+    """Mês -> quanto o aporte daquele mês é do último aporte real (1,5 de 2% para 3%)."""
+    lad = ladder(account)
+    if lad is None:
+        return None
+    base = ladder_data_rate(lad, _level_series(movements))
+    if not base:
+        return None
+    return lambda k: ladder_rate_at(lad, k) / base
+
+
+def ladder_summary(p: Prepared, today: date) -> Optional[Dict[str, Any]]:
+    """A escada como a tela e a projeção precisam: o percentual de hoje, o do último
+    aporte real e os degraus daqui até o teto."""
+    lad = ladder(p.account)
+    if lad is None:
+        return None
+    serie = _level_series(p.movements)
+    hoje = month_key(today)
+    agora = ladder_rate_at(lad, hoje)
+    degraus = []
+    if lad["step"] > 0:
+        n = (_ym(hoje) - _ym(lad["since"])) // 12 + 1
+        r = agora
+        while r < lad["cap"] and len(degraus) < 100:
+            k = _ym_key(_ym(lad["since"]) + 12 * n)
+            r = ladder_rate_at(lad, k)
+            degraus.append({"month": k, "rate": r})
+            n += 1
+    return {
+        **lad, "now": agora,
+        "data_rate": ladder_data_rate(lad, serie),
+        "data_month": month_key(serie[-1][0]) if serie else None,
+        "steps": degraus,
     }
 
 

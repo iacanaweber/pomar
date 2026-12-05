@@ -210,6 +210,7 @@ async def summary(db: Database, sgs, today: Optional[date] = None) -> Dict[str, 
             "inferred_origin": any(m.get("inferred") for m in p.movements),
             "monthly": pen.monthly_level(p),
             "growth": pen.growth(acc, p.movements, ipca),
+            "ladder": pen.ladder_summary(p, today),
             "funds": fundos,
             "statements": await repo.list_statements(db, acc["id"]),
         })

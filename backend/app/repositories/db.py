@@ -452,6 +452,18 @@ _MIGRATIONS: list[tuple[int, str]] = [
         ALTER TABLE preferences ADD COLUMN pension_in_portfolio INTEGER NOT NULL DEFAULT 0;
         """,
     ),
+    (
+        16,
+        # Escada do percentual de contribuição (há plano que sobe 1 p.p. por ano até 8% do
+        # salário, e a empresa acompanha). Sem `ladder_rate`, a conta não tem escada.
+        # `ladder_since` ('yyyy-mm') é o mês em que o percentual de hoje passou a valer.
+        """
+        ALTER TABLE pension_accounts ADD COLUMN ladder_rate  REAL;
+        ALTER TABLE pension_accounts ADD COLUMN ladder_since TEXT;
+        ALTER TABLE pension_accounts ADD COLUMN ladder_step  REAL;
+        ALTER TABLE pension_accounts ADD COLUMN ladder_cap   REAL;
+        """,
+    ),
 ]
 
 

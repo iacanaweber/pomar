@@ -143,9 +143,9 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
     "prev_evolucao": {
         "label": "Evolução da previdência",
         "definition": "O saldo da previdência separado no que entrou do seu bolso, no que a "
-        "empresa depositou e no que rendeu. A parte hachurada é o saldo que já existia quando "
-        "o acompanhamento começou (o primeiro extrato): ele é seu ou da empresa, mas o extrato "
-        "não diz quanto dele foi aporte e quanto foi rendimento.",
+        "empresa depositou e no que rendeu. A parte hachurada é o que já estava no 1º extrato "
+        "importado: aportes e rendimento de antes dele, seus ou da empresa, que o extrato não "
+        "separa. A conta começou do zero; o hachurado só diz que falta o extrato do começo.",
         "source": "extratos importados: cotas × cota do dia (a da CVM quando o fundo tem CNPJ, "
         "a do extrato quando não), a partir do último saldo informado",
         "interpretation": "A contribuição da empresa é aporte, não rendimento. Depois do último "
@@ -166,8 +166,9 @@ GLOSSARY: Dict[str, Dict[str, str]] = {
         "label": "Crescimento dos aportes",
         "definition": "Quanto o aporte mensal cresce por ano ACIMA da inflação. Na projeção, "
         "0% quer dizer que o aporte só acompanha o IPCA.",
-        "source": "calculado: o aporte do fim contra o do começo, descontado o IPCA do "
-        "período (SGS 433), anualizado. Mudança de percentual de contribuição fica de fora.",
+        "source": "calculado: cada reajuste do aporte comparado ao IPCA dos 12 meses antes "
+        "dele (SGS 433), na média, contando no máximo um reajuste por ano. Mudança de "
+        "percentual de contribuição (e degrau da escada) fica de fora: a escada entra à parte.",
         "interpretation": "Automático usa 0% até a conta ter dois reajustes ou 24 meses de "
         "aporte: um reajuste só, levado até a aposentadoria, vira a projeção otimista que "
         "não se quer. Você pode escolher outro valor.",

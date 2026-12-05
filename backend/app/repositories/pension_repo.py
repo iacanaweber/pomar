@@ -109,6 +109,10 @@ async def update_account(db: Database, account_id: int, fields: Dict[str, Any]) 
     modo deixa de ser 'custom'."""
     allowed = {"name", "retirement_date", "income_factor", "growth_mode", "growth_custom",
                "archived"}
+    escada: Dict[str, Any] = {}
+    if "ladder" in fields:  # veio no PATCH: um valor grava, null tira
+        lad = fields["ladder"] or {}
+        escada = {f"ladder_{k}": lad.get(k) for k in ("rate", "since", "step", "cap")}
     sets = {k: v for k, v in fields.items() if k in allowed}
     if "archived" in sets and sets["archived"] is not None:
         sets["archived"] = int(bool(sets["archived"]))
@@ -118,6 +122,7 @@ async def update_account(db: Database, account_id: int, fields: Dict[str, Any]) 
         if atual is None or atual.get("growth_custom") is None:
             raise ValueError("crescimento personalizado precisa de um valor.")
         sets.pop("growth_custom", None)
+    sets.update(escada)
     if not sets:
         return
     cols = ", ".join(f"{k} = ?" for k in sets)
