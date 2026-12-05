@@ -4,8 +4,9 @@ import { ORIGINS, ORIGIN_COLOR, ORIGIN_LABEL, type Origin } from "../../lib/pens
 export interface Layer {
   key: string;
   color: string;
-  /** Hachurado: o saldo de abertura, que é da origem mas não se sabe se foi aporte ou
-   *  rendimento. Mesma cor, outra textura, para a identidade não depender só da cor. */
+  /** Hachurado: o que já estava no 1º extrato — é da origem, mas o extrato não separa o
+   *  que foi aporte do que foi rendimento. Mesma cor, outra textura, para a identidade
+   *  não depender só da cor. */
   hatched?: boolean;
   values: number[];
 }
@@ -24,8 +25,9 @@ export function stackBands(layers: Layer[], n: number) {
 
 export const hasValue = (vs: number[]) => vs.some((v) => Math.abs(v) >= 0.005);
 
-/** Camadas do saldo, de baixo para cima: por origem, a abertura (hachurada) e o que
- *  entrou depois; o rendimento vai por cima, fora daqui. Camada toda zerada não entra. */
+/** Camadas do saldo, de baixo para cima: por origem, o que veio antes do 1º extrato
+ *  (hachurado) e o que entrou depois; o rendimento vai por cima, fora daqui. Camada toda
+ *  zerada não entra. */
 export function originLayers(
   opening: Record<Origin, number>[],
   contributed: Record<Origin, number>[],
@@ -37,7 +39,7 @@ export function originLayers(
     if (hasValue(ab))
       out.push({
         key: `${o}-ab`,
-        label: `${ORIGIN_LABEL[o]}: saldo de abertura`,
+        label: `${ORIGIN_LABEL[o]}: antes do 1º extrato`,
         color: ORIGIN_COLOR[o],
         hatched: true,
         values: ab,

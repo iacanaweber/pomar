@@ -24,8 +24,10 @@ import {
   type PensionPoint,
 } from "../../lib/pension";
 import { Tooltip } from "../../components/Tooltip";
+import { hasValue, originLayers } from "./layers";
 import { StackedArea, Swatch } from "./StackedArea";
 
+const pp = (v: number) => num(v, Number.isInteger(v) ? 0 : 1);
 const taxa = (r: number) => `${num(r * 100, Number.isInteger(r * 100) ? 0 : 1)}%`;
 
 type Prazo = "saida" | number;
@@ -33,8 +35,9 @@ type Prazo = "saida" | number;
 /** Projeção da previdência até a saída do plano (ou num prazo de 1 a 30 anos).
  *
  *  As faixas são as da Projeção da Carteira (2 / 3,5 / 5% real). O aporte de cada conta
- *  cresce pelo crescimento escolhido nela — 0% real até haver dois reajustes —, e quando
- *  esse crescimento não é zero a tela mostra ao lado o número sem ele. */
+ *  cresce pelo crescimento escolhido nela — 0% real até haver dois reajustes — e pelos
+ *  degraus da escada, quando a conta tem uma; para cada um dos dois a tela mostra ao lado
+ *  o número sem ele. */
 export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) {
   const hoje = useMemo(() => new Date(), []);
   const bases = useMemo(() => accounts.map((a) => baseOf(a, hoje)), [accounts, hoje]);
@@ -68,6 +71,18 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [bases, meses, r, cresce],
   );
+  const temEscada = bases.some((b) => b.ladder);
+  const semEscada = useMemo(
+    () =>
+      temEscada
+        ? projetar(
+            bases.map((b) => ({ ...b, ladder: null })),
+            r,
+          )
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bases, meses, r, temEscada],
+  );
 
   if (!accounts.length || meses <= 0) return null;
 
@@ -81,6 +96,11 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
   const baixa = series[0].pts[mesAtivo].value;
   const alta = series[series.length - 1].pts[mesAtivo].value;
   const origens = ORIGINS.filter((o) => pts.some((x) => x.contributed[o] > 0.005));
+  const camadas = originLayers(
+    pts.map((x) => x.before),
+    pts.map((x) => x.contributed),
+  );
+  const temAntes = hasValue(pts.map((x) => sumOrigins(x.before)));
 
   const fatores = accounts.map((a) => a.income_factor);
   const fim = escolhida[meses];
@@ -177,6 +197,13 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
                 {a.growth.used === 0
                   ? ", acompanhando a inflação"
                   : `, crescendo ${signedPct(a.growth.used)} ao ano acima da inflação`}
+                {a.ladder && a.ladder.steps.length > 0 && (
+                  <>
+                    , e subindo na escada de {pp(a.ladder.now)}% a{" "}
+                    {pp(a.ladder.steps[a.ladder.steps.length - 1].rate)}% do salário até{" "}
+                    {monthBR(a.ladder.steps[a.ladder.steps.length - 1].month)}
+                  </>
+                )}
                 <span className="muted"> · {a.growth.reason}.</span>
               </>
             )}
@@ -185,11 +212,7 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
       </ul>
 
       <StackedArea
-        layers={origens.map((o) => ({
-          key: o,
-          color: ORIGIN_COLOR[o],
-          values: pts.map((x) => x.contributed[o]),
-        }))}
+        layers={camadas}
         returns={pts.map((x) => x.returns)}
         returnsColor={ORIGIN_COLOR.returns}
         xTicks={ticks}
@@ -217,6 +240,12 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
             {ORIGIN_LABEL[o as Origin].toLowerCase()} {moneyCompact(p.contributed[o])}
           </span>
         ))}
+        {temAntes && (
+          <span className="perf-readout-item">
+            <Swatch color="var(--muted)" hatched />
+            antes do 1º extrato {moneyCompact(sumOrigins(p.before))}
+          </span>
+        )}
         <span className="perf-readout-item">
           <Swatch color={ORIGIN_COLOR.returns} />
           rendimento {moneyCompact(p.returns)}
@@ -231,6 +260,12 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
           <p className="flush">
             Se os aportes só acompanharem a inflação:{" "}
             <strong>{money(semCrescer[meses].value)}</strong>.
+          </p>
+        )}
+        {semEscada && (
+          <p className="flush">
+            Sem a escada (percentual parado no de hoje):{" "}
+            <strong>{money(semEscada[meses].value)}</strong>.
           </p>
         )}
         <p className="flush">
@@ -258,6 +293,7 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
                   {ORIGIN_LABEL[o as Origin]}
                 </th>
               ))}
+              {temAntes && <th scope="col">Antes do 1º extrato</th>}
               <th scope="col">Rendimento</th>
               <th scope="col">Saldo a {taxa(r)}</th>
             </tr>
@@ -270,6 +306,7 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
                 {origens.map((o) => (
                   <td key={o}>{moneyCompact(escolhida[m].contributed[o])}</td>
                 ))}
+                {temAntes && <td>{moneyCompact(sumOrigins(escolhida[m].before))}</td>}
                 <td>{moneyCompact(escolhida[m].returns)}</td>
                 <td>
                   <strong>{moneyCompact(escolhida[m].value)}</strong>

@@ -2027,6 +2027,7 @@ export interface components {
        * @default false
        */
       inferred_origin: boolean;
+      ladder?: components["schemas"]["PensionLadder"] | null;
       /** @description Aporte mensal atual. */
       monthly?: components["schemas"]["PensionByOrigin"];
       growth: components["schemas"]["PensionGrowth"];
@@ -2049,6 +2050,8 @@ export interface components {
       growth_custom?: number | null;
       /** Archived */
       archived?: boolean | null;
+      /** @description A escada do percentual; `null` explícito tira a escada. */
+      ladder?: components["schemas"]["PensionLadderIn"] | null;
     };
     /** PensionBalanceTotalCheck */
     PensionBalanceTotalCheck: {
@@ -2211,6 +2214,13 @@ export interface components {
        * @default false
        */
       estimated: boolean;
+      /**
+       * By Account
+       * @description Valor de cada conta (chave: id da conta).
+       */
+      by_account?: {
+        [key: string]: number;
+      };
     };
     /** PensionImport */
     PensionImport: {
@@ -2419,6 +2429,68 @@ export interface components {
       /** File */
       file?: string | null;
     };
+    /** PensionLadder */
+    PensionLadder: {
+      /** Rate */
+      rate: number;
+      /** Since */
+      since: string;
+      /** Step */
+      step: number;
+      /** Cap */
+      cap: number;
+      /**
+       * Now
+       * @description Percentual do mês de hoje.
+       */
+      now: number;
+      /**
+       * Data Rate
+       * @description Percentual do último aporte real (o extrato pode estar um degrau atrás).
+       */
+      data_rate?: number | null;
+      /** Data Month */
+      data_month?: string | null;
+      /**
+       * Steps
+       * @description Degraus daqui até o teto.
+       */
+      steps?: components["schemas"]["PensionLadderStep"][];
+    };
+    /**
+     * PensionLadderIn
+     * @description Escada do percentual de contribuição. Percentuais em %: 3 é 3% do salário.
+     */
+    PensionLadderIn: {
+      /**
+       * Rate
+       * @description Percentual de hoje.
+       */
+      rate: number;
+      /**
+       * Since
+       * @description Mês em que o percentual de hoje passou a valer.
+       */
+      since: string;
+      /**
+       * Step
+       * @description Quanto sobe por ano (p.p.).
+       * @default 1
+       */
+      step: number;
+      /**
+       * Cap
+       * @description Teto do percentual.
+       */
+      cap: number;
+    };
+    /** PensionLadderStep */
+    PensionLadderStep: {
+      /** Month */
+      month: string;
+      /** Rate */
+      rate: number;
+    };
     /** PensionManualBalance */
     PensionManualBalance: {
       /**
@@ -2459,6 +2531,13 @@ export interface components {
       /** Month */
       month: string;
       by_origin: components["schemas"]["PensionByOrigin"];
+      /**
+       * By Account
+       * @description Aporte de cada conta (chave: id da conta).
+       */
+      by_account?: {
+        [key: string]: number;
+      };
       /**
        * Projected
        * @default false

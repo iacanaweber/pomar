@@ -2,18 +2,40 @@ import { useState } from "react";
 import { ApiError } from "../../api/client";
 import { usePensionHistory, usePensionSummary } from "../../api/queries";
 import { isoToBR, money, shortDateTime } from "../../lib/format";
-import { ORIGINS, ORIGIN_COLOR, ORIGIN_LABEL, sumOrigins } from "../../lib/pension";
+import { ORIGINS, ORIGIN_COLOR, ORIGIN_LABEL, accountColors, sumOrigins } from "../../lib/pension";
 import { Icon } from "../../components/Icon";
 import { Skeleton } from "../../components/Skeleton";
 import { ContributionsChart } from "./ContributionsChart";
-import { EvolutionChart } from "./EvolutionChart";
+import { EvolutionChart, type AccountSeries } from "./EvolutionChart";
 import { ImportButton } from "./ImportButton";
 import { PensionAccountCard } from "./PensionAccountCard";
 import { PensionProjection } from "./PensionProjection";
 import { Swatch } from "./StackedArea";
 
+const SPLIT_KEY = "pomar:previdencia:separar";
+
+/** Lembra, neste navegador, se os gráficos de "Todas" separam por origem ou por conta. */
+function useSplit(): ["origem" | "conta", (v: "origem" | "conta") => void] {
+  const [v, setV] = useState<"origem" | "conta">(() => {
+    try {
+      return localStorage.getItem(SPLIT_KEY) === "conta" ? "conta" : "origem";
+    } catch {
+      return "origem";
+    }
+  });
+  const set = (nv: "origem" | "conta") => {
+    setV(nv);
+    try {
+      localStorage.setItem(SPLIT_KEY, nv);
+    } catch {
+      /* sem armazenamento: vale só nesta visita */
+    }
+  };
+  return [v, set];
+}
+
 /** Previdência privada: as contas (Santander, Itaú…), a evolução separada em você, empresa
- *  e rendimento, os aportes e a projeção até a saída.
+ *  e rendimento (ou por conta, cada uma na cor dela), os aportes e a projeção até a saída.
  *
  *  Os dados vêm de extratos lidos e importados (previdencia/README.md); entre um extrato e
  *  outro, a cota da CVM move o saldo e os aportes seguem previstos — a tela diz quando um
@@ -23,12 +45,22 @@ export function PensionPage() {
   const summary = usePensionSummary();
   const [conta, setConta] = useState<number | null>(null);
   const history = usePensionHistory(conta ?? undefined);
+  const [separar, setSeparar] = useSplit();
 
-  const todas = (summary.data?.accounts ?? []).filter((a) => !a.archived);
+  const contas = summary.data?.accounts ?? [];
+  const cores = accountColors(contas.map((a) => a.id));
+  const todas = contas.filter((a) => !a.archived);
   const selecionadas = conta == null ? todas : todas.filter((a) => a.id === conta);
+  const porConta: AccountSeries[] | null =
+    conta == null && todas.length > 1 && separar === "conta"
+      ? todas.map((a) => ({ id: a.id, name: a.name, color: cores[a.id] }))
+      : null;
   const aportado = Object.fromEntries(
-    ORIGINS.map((o) => [o, selecionadas.reduce((s, a) => s + a.opening[o] + a.contributed[o], 0)]),
+    ORIGINS.map((o) => [o, selecionadas.reduce((s, a) => s + a.contributed[o], 0)]),
   ) as Record<(typeof ORIGINS)[number], number>;
+  // O que já estava no 1º extrato: aporte e rendimento de antes dele, sem separar. Não é
+  // "o que saiu do bolso", e por isso fica fora de Você/Empresa.
+  const antes = selecionadas.reduce((s, a) => s + sumOrigins(a.opening), 0);
   const rendimento = selecionadas.reduce((s, a) => s + a.returns, 0);
   const total = selecionadas.reduce((s, a) => s + a.value, 0);
   const mensal = selecionadas.reduce((s, a) => s + sumOrigins(a.monthly), 0);
@@ -81,7 +113,18 @@ export function PensionPage() {
                 <Swatch color={ORIGIN_COLOR.returns} /> Rendimento{" "}
                 <strong className={rendimento >= 0 ? "" : "perf-down"}>{money(rendimento)}</strong>
               </span>
+              {antes > 0.005 && (
+                <span>
+                  <Swatch color="var(--muted)" hatched /> Antes do 1º extrato{" "}
+                  <strong>{money(antes)}</strong>
+                </span>
+              )}
             </span>
+            {antes > 0.005 && (
+              <span className="muted">
+                Antes do 1º extrato: aporte e rendimento que o extrato não separa.
+              </span>
+            )}
             {mensal > 0 && (
               <span className="muted">
                 Entra por mês: {money(mensal)}, somando você e a empresa.
@@ -112,9 +155,27 @@ export function PensionPage() {
                   className={`seg-btn ${conta === a.id ? "seg-on" : ""}`}
                   onClick={() => setConta(a.id)}
                 >
-                  {a.name}
+                  <Swatch color={cores[a.id]} /> {a.name}
                 </button>
               ))}
+            </div>
+          )}
+          {conta == null && todas.length > 1 && (
+            <div className="prev-split-by">
+              <span className="muted fine-print">Separar os gráficos por</span>
+              <div className="seg flush" role="group" aria-label="Separar os gráficos por">
+                {(["origem", "conta"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={separar === v}
+                    className={`seg-btn ${separar === v ? "seg-on" : ""}`}
+                    onClick={() => setSeparar(v)}
+                  >
+                    {v === "origem" ? "Origem" : "Conta"}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -122,10 +183,14 @@ export function PensionPage() {
             {history.isLoading ? (
               <Skeleton blocks={["lg"]} label="Carregando a evolução" />
             ) : (
-              history.data && <EvolutionChart points={history.data.points} />
+              history.data && <EvolutionChart points={history.data.points} byAccount={porConta} />
             )}
             {history.data && history.data.contributions.length > 0 && (
-              <ContributionsChart months={history.data.contributions} reajustes={reajustes} />
+              <ContributionsChart
+                months={history.data.contributions}
+                reajustes={reajustes}
+                byAccount={porConta}
+              />
             )}
             <PensionProjection key={conta ?? "todas"} accounts={selecionadas} />
           </div>
@@ -140,7 +205,7 @@ export function PensionPage() {
 
           <ul className="cards prev-accounts">
             {selecionadas.map((a) => (
-              <PensionAccountCard key={a.id} account={a} />
+              <PensionAccountCard key={a.id} account={a} color={cores[a.id]} />
             ))}
           </ul>
 

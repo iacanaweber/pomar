@@ -105,7 +105,7 @@ export function StackedArea({
   );
 }
 
-/** Amostra de cor da legenda e da leitura; hachurada para o saldo de abertura. */
+/** Amostra de cor da legenda e da leitura; hachurada para o que veio antes do 1º extrato. */
 export function Swatch({ color, hatched }: { color: string; hatched?: boolean }) {
   return (
     <span

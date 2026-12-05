@@ -8,12 +8,23 @@ import {
   useUpdatePensionFund,
 } from "../../api/queries";
 import type { PensionAccount, PensionFund, PensionOrigin } from "../../types";
-import { brToISO, isoToBR, money, num, parseBRL, pct, signedPct, todayBR } from "../../lib/format";
+import {
+  brToISO,
+  isoToBR,
+  money,
+  monthBR,
+  num,
+  parseBRL,
+  pct,
+  signedPct,
+  todayBR,
+} from "../../lib/format";
 import { ORIGINS, ORIGIN_LABEL, sumOrigins } from "../../lib/pension";
 import { ConfirmButton } from "../../components/ConfirmButton";
 import { Icon } from "../../components/Icon";
 import { MutationError } from "../../components/MutationError";
 import { Tooltip } from "../../components/Tooltip";
+import { Swatch } from "./StackedArea";
 
 const FONTE_COTA: Record<PensionFund["quota_source"], string> = {
   cvm: "cota da CVM",
@@ -34,19 +45,31 @@ const REGIME: Record<string, string> = {
   regressivo: "tabela regressiva",
 };
 
+/** Percentual da escada: "3", "2,5". */
+const pp = (v: number) => num(v, Number.isInteger(v) ? 0 : 1);
+
 /** Fração digitada como porcentagem: "1,5" -> 0.015. */
 const deCampoPct = (t: string) => parseBRL(t) / 100;
 
-export function PensionAccountCard({ account }: { account: PensionAccount }) {
+export function PensionAccountCard({
+  account,
+  color,
+}: {
+  account: PensionAccount;
+  /** A cor fixa da conta, a mesma dos gráficos "por conta". */
+  color?: string;
+}) {
   const [aberto, setAberto] = useState<null | "editar" | "saldo" | "aporte" | "lancamentos">(null);
   const alternar = (k: typeof aberto) => setAberto((v) => (v === k ? null : k));
-  const abertura = sumOrigins(account.opening);
+  const antes = sumOrigins(account.opening);
 
   return (
     <li className="card prev-account">
       <div className="reserve-card-head">
         <div className="card-id">
-          <span className="card-ticker">{account.name}</span>
+          <span className="card-ticker">
+            {color && <Swatch color={color} />} {account.name}
+          </span>
           <span className="card-name">
             {[
               account.institution,
@@ -62,12 +85,18 @@ export function PensionAccountCard({ account }: { account: PensionAccount }) {
 
       <div className="prev-account-body">
         <dl className="prev-metrics">
-          {ORIGINS.filter((o) => account.opening[o] + account.contributed[o] > 0).map((o) => (
+          {ORIGINS.filter((o) => account.contributed[o] > 0).map((o) => (
             <div key={o}>
               <dt>{ORIGIN_LABEL[o]}</dt>
-              <dd>{money(account.opening[o] + account.contributed[o])}</dd>
+              <dd>{money(account.contributed[o])}</dd>
             </div>
           ))}
+          {antes > 0.005 && (
+            <div>
+              <dt>Antes do 1º extrato</dt>
+              <dd>{money(antes)}</dd>
+            </div>
+          )}
           <div>
             <dt>Rendimento</dt>
             <dd className={account.returns >= 0 ? "perf-up" : "perf-down"}>
@@ -98,7 +127,8 @@ export function PensionAccountCard({ account }: { account: PensionAccount }) {
           {[
             account.tracked_since && `Acompanhada desde ${isoToBR(account.tracked_since)}`,
             account.data_until && `último dado ${isoToBR(account.data_until)}`,
-            abertura > 0 && `${money(abertura)} já estavam lá no primeiro extrato`,
+            antes > 0.005 &&
+              `${money(antes)} entraram antes do 1º extrato: aportes e rendimento de antes dele, que o extrato não separa`,
           ]
             .filter(Boolean)
             .join(" · ")}
@@ -116,6 +146,7 @@ export function PensionAccountCard({ account }: { account: PensionAccount }) {
         </ul>
 
         <GrowthControl account={account} />
+        <LadderControl account={account} />
 
         <div className="prev-actions">
           <button
@@ -324,6 +355,159 @@ function GrowthControl({ account }: { account: PensionAccount }) {
           ` O medido até agora é ${signedPct(g.inferred)}.`}
       </p>
       <MutationError error={upd.error} acao="salvar o crescimento" />
+    </div>
+  );
+}
+
+/** "mm/aaaa" -> "aaaa-mm", ou null. */
+function mesISO(t: string): string | null {
+  const m = /^\s*(\d{1,2})\/(\d{4})\s*$/.exec(t);
+  if (!m || Number(m[1]) < 1 || Number(m[1]) > 12) return null;
+  return `${m[2]}-${m[1].padStart(2, "0")}`;
+}
+
+const mesCampo = (iso: string) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+/** A escada do percentual de contribuição: há plano em que ele sobe sozinho todo ano (de
+ *  1 em 1 p.p. até 8% do salário, por exemplo) e a empresa acompanha. Com ela, o aporte
+ *  previsto e o projetado sobem em cada degrau. */
+function LadderControl({ account }: { account: PensionAccount }) {
+  const upd = useUpdatePensionAccount();
+  const l = account.ladder;
+  const [editando, setEditando] = useState(false);
+  const hoje = new Date();
+  const mesHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+  const [rate, setRate] = useState(l ? pp(l.rate) : "");
+  const [since, setSince] = useState(mesCampo(l?.since ?? mesHoje));
+  const [step, setStep] = useState(l ? pp(l.step) : "1");
+  const [cap, setCap] = useState(l ? pp(l.cap) : "");
+  const r = parseBRL(rate);
+  const st = parseBRL(step);
+  const c = parseBRL(cap);
+  const sinceIso = mesISO(since);
+  const valido = r > 0 && r <= 100 && st >= 0 && st <= 20 && c >= r && c <= 100 && sinceIso != null;
+  const ultimo = l?.steps.length ? l.steps[l.steps.length - 1] : null;
+
+  return (
+    <div className="prev-growth prev-ladder">
+      <h4>Escada do percentual</h4>
+      {l ? (
+        <p className="flush">
+          <strong>{pp(l.now)}%</strong> do salário hoje
+          {l.step > 0 && l.now < l.cap ? (
+            <>
+              , +{pp(l.step)} p.p. por ano até {pp(l.cap)}%
+              {ultimo && ` (em ${monthBR(ultimo.month)})`}
+            </>
+          ) : (
+            ", no teto"
+          )}
+          . O aporte da empresa sobe junto.
+          {l.data_rate != null && l.data_rate < l.now && l.data_month && (
+            <span className="muted">
+              {" "}
+              O último aporte do extrato ({monthBR(l.data_month)}) ainda saiu a {pp(l.data_rate)}%;
+              os previstos e a projeção já usam {pp(l.now)}%.
+            </span>
+          )}
+        </p>
+      ) : (
+        <p className="muted flush">
+          Sem escada: a projeção supõe o percentual de hoje até a saída.
+        </p>
+      )}
+      <div className="prev-actions">
+        <button
+          type="button"
+          className="link-button"
+          aria-expanded={editando}
+          onClick={() => setEditando((v) => !v)}
+        >
+          <Icon name="pencil" size={14} /> {l ? "Editar a escada" : "O percentual sobe todo ano?"}
+        </button>
+        {l && (
+          <ConfirmButton
+            rotulo="Tirar a escada"
+            pergunta="Tirar a escada?"
+            disabled={upd.isPending}
+            onConfirm={() => upd.mutate({ id: account.id, body: { ladder: null } })}
+          />
+        )}
+      </div>
+      {editando && (
+        <form
+          className="advanced"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!valido || !sinceIso) return;
+            upd.mutate(
+              {
+                id: account.id,
+                body: { ladder: { rate: r, since: sinceIso, step: st, cap: c } },
+              },
+              { onSuccess: () => setEditando(false) },
+            );
+          }}
+        >
+          <div className="adv-row">
+            <label className="field">
+              <span>Percentual hoje</span>
+              <div className="money">
+                <input
+                  inputMode="decimal"
+                  placeholder="ex.: 3"
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                />
+                <span>%</span>
+              </div>
+            </label>
+            <label className="field">
+              <span>Vale desde</span>
+              <input
+                inputMode="numeric"
+                placeholder="mm/aaaa"
+                maxLength={7}
+                value={since}
+                onChange={(e) => setSince(e.target.value)}
+                aria-invalid={since.trim() !== "" && sinceIso == null}
+              />
+            </label>
+            <label className="field">
+              <span>Sobe por ano</span>
+              <div className="money">
+                <input
+                  inputMode="decimal"
+                  placeholder="ex.: 1"
+                  value={step}
+                  onChange={(e) => setStep(e.target.value)}
+                />
+                <span>p.p.</span>
+              </div>
+            </label>
+            <label className="field">
+              <span>Até</span>
+              <div className="money">
+                <input
+                  inputMode="decimal"
+                  placeholder="ex.: 8"
+                  value={cap}
+                  onChange={(e) => setCap(e.target.value)}
+                />
+                <span>%</span>
+              </div>
+            </label>
+          </div>
+          <p className="note-desc flush-top">
+            O degrau vem no mesmo mês todo ano, a partir do "vale desde". Se o extrato ainda mostra
+            o percentual anterior, o Pomar percebe e escala o aporte daí em diante.
+          </p>
+          <button className="primary" type="submit" disabled={upd.isPending || !valido}>
+            Salvar
+          </button>
+        </form>
+      )}
+      <MutationError error={upd.error} acao="salvar a escada" />
     </div>
   );
 }

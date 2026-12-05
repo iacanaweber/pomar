@@ -231,6 +231,14 @@
   --prev-empresa: #b5347e;
   --prev-rend: #4a9a5e;
   --prev-ninf: #8a9586;
+  /* Previdência por CONTA (um plano por empregador…), na ordem das contas. Matizes fora dos de
+     origem, para a mesma cor nunca querer dizer conta e origem. Validados (adjacentes)
+     sobre o card branco: ΔE CVD ≥ 9,1; o 3º e o 4º ficam abaixo de 3:1, e por isso o
+     gráfico por conta tem legenda e tabela. */
+  --prev-conta-1: #eb6834;
+  --prev-conta-2: #6250d6;
+  --prev-conta-3: #eda100;
+  --prev-conta-4: #1baf7a;
 }
 
 /* Dark mode: escolha manual ([data-theme="dark"]) ou preferência do sistema. */
@@ -293,6 +301,11 @@
   --prev-empresa: #cf4f95;
   --prev-rend: #52a666;
   --prev-ninf: #6f7c6c;
+  /* Por conta, no card escuro: ΔE CVD ≥ 8,4, contraste ≥ 3:1. */
+  --prev-conta-1: #d95926;
+  --prev-conta-2: #9085e9;
+  --prev-conta-3: #c98500;
+  --prev-conta-4: #199e70;
 }
 
 * {
@@ -3763,4 +3776,16 @@ select {
 }
 .prev-seg-wrap .seg-btn {
   flex: 1 1 auto;
+}
+/* A cor da conta no seletor e no cartão: fora de um flex, o span precisa de bloco. */
+.prev-seg-wrap .perf-swatch,
+.prev-account .card-ticker .perf-swatch {
+  display: inline-block;
+  vertical-align: -1px;
+}
+.prev-split-by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
 }

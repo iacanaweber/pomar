@@ -25,8 +25,10 @@ POST /api/pension/import  →  grava; a aba mostra
 - `extratos/<conta>/AAAA-MM-DD_<fonte>_<o-que-é>.<ext>`, onde a data é a de emissão.
   - Exemplo: `extratos/santander/2026-12-04_santander_extrato-2025-12-a-2026-12.pdf`.
 - `dados/<conta>/<período>.json`: um JSON por extrato.
-- Quando o banco entrega o PDF com senha, guarde também uma versão sem senha, salva pelo
-  "imprimir como PDF", porque é ela que se lê.
+- Quando o banco entrega o PDF com senha, guarde-o como veio (`…_com-senha.pdf`) e peça a
+  senha ao dono da conta na hora de ler. A senha nunca vai para este repositório, nem
+  para o JSON, nem para nenhuma nota. Antes de supor que dois PDFs são o mesmo extrato,
+  abra os dois e compare o período: o Santander manda um por ano.
 
 ## Conceitos
 
@@ -216,10 +218,25 @@ curl -s -b /tmp/pomar.cookie -H 'Content-Type: application/json' \
 Errou? `DELETE /api/pension/statements/<id>` desfaz a importação inteira; o `id` volta no
 relatório e aparece na aba. Depois é só reimportar o JSON corrigido.
 
+## Escada do percentual
+
+Há plano em que o percentual de contribuição sobe sozinho todo ano (por exemplo, 1 p.p.
+por ano até 8% do salário, com a empresa acompanhando). Isso não vem no extrato: é da
+conta, e se informa na aba, no cartão da conta ("O percentual sobe todo ano?"), ou pela API:
+
+```
+PATCH /api/pension/accounts/<id>
+{"ladder": {"rate": 3, "since": "2030-11", "step": 1, "cap": 8}}
+```
+
+`rate` é o percentual de hoje e `since` o mês em que ele passou a valer; `{"ladder": null}`
+tira a escada. Se o extrato ainda mostra o aporte no percentual anterior, o Pomar percebe
+(o degrau não aparece nos aportes) e escala os previstos e a projeção a partir dali.
+
 ## O que pedir à instituição
 
-- **Desde a contratação.** Sem o começo, o primeiro saldo vira "abertura" e o que veio
-  antes dele não se separa entre aporte e rendimento.
+- **Desde a contratação.** Toda conta começa do zero; sem o extrato do começo, o primeiro
+  saldo importado aparece como "antes do 1º extrato", sem separar aporte de rendimento.
 - **Depois, mensal ou anual.** Entre extratos, os aportes seguem previstos (o último
   valor, no dia de costume) e a aba diz isso.
 - **Itaú**: o "detalhar" de cada produto, uma vez por mês.
