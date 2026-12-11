@@ -30,6 +30,10 @@ import { StackedArea, Swatch } from "./StackedArea";
 const pp = (v: number) => num(v, Number.isInteger(v) ? 0 : 1);
 const taxa = (r: number) => `${num(r * 100, Number.isInteger(r * 100) ? 0 : 1)}%`;
 
+/** Renda mensal projetada, arredondada à dezena: é estimativa de décadas, e o centavo
+ *  dizia uma precisão que ela não tem. */
+const rendaMensal = (v: number) => money(Math.round(v / 10) * 10).replace(/,00$/, "");
+
 type Prazo = "saida" | number;
 
 /** Projeção da previdência até a saída do plano (ou num prazo de 1 a 30 anos).
@@ -95,6 +99,8 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
   const mesAtivo = grade[ativo];
   const baixa = series[0].pts[mesAtivo].value;
   const alta = series[series.length - 1].pts[mesAtivo].value;
+  // Hoje é dado, em centavos; décadas à frente é estimativa (ver ProjectionView).
+  const valor = mesAtivo === 0 ? money : moneyCompact;
   const origens = ORIGINS.filter((o) => pts.some((x) => x.contributed[o] > 0.005));
   const camadas = originLayers(
     pts.map((x) => x.before),
@@ -232,8 +238,15 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
           )}
         </span>
         <span className="perf-readout-item">
-          saldo <strong>{money(p.value)}</strong> a {taxa(r)}
+          saldo <strong>{valor(p.value)}</strong> a {taxa(r)}
         </span>
+        {/* O cenário conservador na mesma linha da manchete: escondido numa frase abaixo da
+            legenda, o otimismo vinha pela hierarquia. */}
+        {semCrescer && (
+          <span className="perf-readout-item">
+            só inflação <strong>{valor(semCrescer[mesAtivo].value)}</strong>
+          </span>
+        )}
         {origens.map((o) => (
           <span key={o} className="perf-readout-item">
             <Swatch color={ORIGIN_COLOR[o]} />
@@ -259,13 +272,13 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
         {semCrescer && (
           <p className="flush">
             Se os aportes só acompanharem a inflação:{" "}
-            <strong>{money(semCrescer[meses].value)}</strong>.
+            <strong>{moneyCompact(semCrescer[meses].value)}</strong>.
           </p>
         )}
         {semEscada && (
           <p className="flush">
             Sem a escada (percentual parado no de hoje):{" "}
-            <strong>{money(semEscada[meses].value)}</strong>.
+            <strong>{moneyCompact(semEscada[meses].value)}</strong>.
           </p>
         )}
         <p className="flush">
@@ -274,11 +287,12 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
               <Tooltip metricKey="fator_renda">
                 <span>Renda vitalícia pelo fator do plano</span>
               </Tooltip>
-              : <strong>{money(rendaFator)}/mês</strong>
+              : <strong>{rendaMensal(rendaFator)}/mês</strong>
               {accounts.some((a) => !a.income_factor) && " (só das contas com fator)"}.{" "}
             </>
           )}
-          Pela régua de 3,5% ao ano: <strong>{money(sustainableIncome(fim.value, 0))}/mês</strong>.
+          Pela régua de 3,5% ao ano:{" "}
+          <strong>{rendaMensal(sustainableIncome(fim.value, 0))}/mês</strong>.
           <span className="muted"> Tudo em reais de hoje, antes do IR.</span>
         </p>
       </div>
@@ -287,7 +301,10 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
         <table className="perf-table proj-table">
           <thead>
             <tr>
+              {/* O saldo logo depois do prazo: era a última coluna, atrás da rolagem no
+                  celular — o número pelo qual a tabela existe era o invisível. */}
               <th scope="col">Em</th>
+              <th scope="col">Saldo a {taxa(r)}</th>
               {origens.map((o) => (
                 <th key={o} scope="col">
                   {ORIGIN_LABEL[o as Origin]}
@@ -295,7 +312,6 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
               ))}
               {temAntes && <th scope="col">Antes do 1º extrato</th>}
               <th scope="col">Rendimento</th>
-              <th scope="col">Saldo a {taxa(r)}</th>
             </tr>
           </thead>
           <tbody>
@@ -303,14 +319,14 @@ export function PensionProjection({ accounts }: { accounts: PensionAccount[] }) 
               <tr key={m}>
                 {/* O fim em mês/ano: "26 anos e 8 meses" quebrava em quatro linhas. */}
                 <th scope="row">{m % 12 === 0 ? horizonLabel(m) : quando(m)}</th>
+                <td>
+                  <strong>{moneyCompact(escolhida[m].value)}</strong>
+                </td>
                 {origens.map((o) => (
                   <td key={o}>{moneyCompact(escolhida[m].contributed[o])}</td>
                 ))}
                 {temAntes && <td>{moneyCompact(sumOrigins(escolhida[m].before))}</td>}
                 <td>{moneyCompact(escolhida[m].returns)}</td>
-                <td>
-                  <strong>{moneyCompact(escolhida[m].value)}</strong>
-                </td>
               </tr>
             ))}
           </tbody>

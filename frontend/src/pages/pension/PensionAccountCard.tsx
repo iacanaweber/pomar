@@ -276,12 +276,23 @@ function GrowthControl({ account }: { account: PensionAccount }) {
   const campoAberto = editando || g.mode === "custom";
 
   return (
-    <div className="prev-growth">
-      <h4>
+    // Recolhido atrás de um toque, com o que está em uso no resumo: a página tinha ~6 telas
+    // (escolha do usuário na revisão de 2026-12). Nada some; abre onde estava.
+    <details className="prev-growth prev-fold">
+      <summary>
+        <span className="prev-fold-title">
+          <Icon name="chevron" size={14} />
+          <h4>Crescimento dos aportes</h4>
+        </span>
+        <span className="muted prev-fold-sub">
+          em uso: {g.used === 0 ? "só a inflação" : `${signedPct(g.used)} ao ano`}
+        </span>
+      </summary>
+      <p className="flush">
         <Tooltip metricKey="prev_crescimento">
-          <span>Crescimento dos aportes</span>
+          <span>Como o crescimento é medido</span>
         </Tooltip>
-      </h4>
+      </p>
       {g.reajustes.length > 0 ? (
         <ul className="prev-reajustes">
           {g.reajustes.map((r) => (
@@ -355,7 +366,7 @@ function GrowthControl({ account }: { account: PensionAccount }) {
           ` O medido até agora é ${signedPct(g.inferred)}.`}
       </p>
       <MutationError error={upd.error} acao="salvar o crescimento" />
-    </div>
+    </details>
   );
 }
 
@@ -389,8 +400,14 @@ function LadderControl({ account }: { account: PensionAccount }) {
   const ultimo = l?.steps.length ? l.steps[l.steps.length - 1] : null;
 
   return (
-    <div className="prev-growth prev-ladder">
-      <h4>Escada do percentual</h4>
+    <details className="prev-growth prev-ladder prev-fold">
+      <summary>
+        <span className="prev-fold-title">
+          <Icon name="chevron" size={14} />
+          <h4>Escada do percentual</h4>
+        </span>
+        <span className="muted prev-fold-sub">{l ? `hoje em ${pp(l.now)}%` : "sem escada"}</span>
+      </summary>
       {l ? (
         <p className="flush">
           <strong>{pp(l.now)}%</strong> do salário hoje
@@ -508,7 +525,7 @@ function LadderControl({ account }: { account: PensionAccount }) {
         </form>
       )}
       <MutationError error={upd.error} acao="salvar a escada" />
-    </div>
+    </details>
   );
 }
 

@@ -128,16 +128,29 @@ export function Plot({
             para não gastar margem esquerda que no celular não existe. */}
         {/* O "0" vai ABAIXO da linha (quando há espaço): é dali que todas as séries
             partem, e o halo dele cortava a origem delas. */}
-        {yTicks.map((t) => (
-          <text
-            key={`t${t}`}
-            x={left + 2}
-            y={t === 0 && t !== lo ? y(t) + 13 : y(t) - 4}
-            className="chart-tick chart-tick-y"
-          >
-            {yFormat(t)}
-          </text>
-        ))}
+        {/* O halo sozinho não separava texto cinza de 11px de uma barra saturada ("R$ 10
+            mil" picotado pelas barras): atrás de cada rótulo, uma plaqueta da cor do card.
+            A largura é estimada pelos caracteres (dígito da Plex ≈ 0,6em). */}
+        {yTicks.map((t) => {
+          const rotulo = yFormat(t);
+          if (!rotulo) return null;
+          const ty = t === 0 && t !== lo ? y(t) + 13 : y(t) - 4;
+          return (
+            <g key={`t${t}`}>
+              <rect
+                x={left}
+                y={ty - 10}
+                width={rotulo.length * 6.4 + 4}
+                height={13}
+                rx={2}
+                className="chart-tick-bg"
+              />
+              <text x={left + 2} y={ty} className="chart-tick chart-tick-y">
+                {rotulo}
+              </text>
+            </g>
+          );
+        })}
         <rect
           x={0}
           y={0}

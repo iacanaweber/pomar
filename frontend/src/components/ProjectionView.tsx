@@ -101,6 +101,15 @@ export function ProjectionView({
   const yTicks = niceTicks(0, alta[fim], 4);
   const vFim = escolhida.values[fim];
   const prazo = horizonLabel(12 * anos);
+  // Hoje é dado, em centavos; daqui a décadas é estimativa, e centavo vendia uma certeza
+  // que a própria faixa desmente.
+  const valor = mesAtivo === 0 ? money : moneyCompact;
+  // O cenário do ritmo recente, escrito sob a leitura: a média segue sendo o padrão (escolha
+  // do usuário), mas quando o recente é menor a diferença é a informação de risco.
+  const noRecente =
+    texto == null && padrao.source === "ritmo" && recente != null && recente < padrao.amount
+      ? projectValue(total, recente, r, 12 * anos)
+      : null;
 
   return (
     <section className="card perf proj">
@@ -319,16 +328,22 @@ export function ProjectionView({
             style={{ background: "var(--perf-hero)" }}
             aria-hidden="true"
           />
-          {money(escolhida.values[ativo])} a {taxa(r)}
+          {valor(escolhida.values[ativo])} a {taxa(r)}
         </span>
         <span className="perf-readout-item">
           <span className="wealth-key" aria-hidden="true" />
-          você aportou {money(aportes[ativo])}
+          você aportou {valor(aportes[ativo])}
         </span>
         <span className="perf-readout-item muted">
           faixa {moneyCompact(baixa[ativo])} a {moneyCompact(alta[ativo])}
         </span>
       </p>
+      {noRecente != null && (
+        <p className="muted fine-print flush">
+          No ritmo recente ({money(recente!)}/mês): {moneyCompact(noRecente)} em {prazo}, a{" "}
+          {taxa(r)}.
+        </p>
+      )}
 
       <div className="perf-table-wrap">
         <table className="perf-table proj-table">

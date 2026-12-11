@@ -3006,6 +3006,10 @@ details[open] > summary .icon-chevron {
 }
 /* O rótulo do eixo Y mora dentro da área e pode cair sobre uma linha: o halo na cor do
    card o mantém legível sem caixa de fundo. */
+.chart-tick-bg {
+  fill: var(--card);
+  opacity: 0.85;
+}
 .chart-tick-y {
   paint-order: stroke;
   stroke: var(--card);
@@ -3214,9 +3218,11 @@ details[open] > summary .icon-chevron {
   text-align: left;
 }
 /* Segunda linha da célula: o mês de chegada, a faixa de 2% a 5%. */
+/* 13px, e não 11: aqui mora o cenário de 2% de cada prazo — o conservador, que é o que
+   mais importa para quem planeja a aposentadoria com estes números. */
 .proj-sub {
   display: block;
-  font-size: var(--fs-11);
+  font-size: var(--fs-13);
   font-weight: 400;
 }
 .proj-notes {
@@ -3316,8 +3322,18 @@ details[open] > summary .icon-chevron {
 }
 
 /* Tabela (poucos pontos): rola dentro do próprio container, nunca a página. */
+/* Pista de rolagem: sombra na borda de onde ainda há tabela. As camadas `local` (cor do
+   card) andam com o conteúdo e cobrem a sombra quando se chega à ponta; as `scroll`
+   ficam paradas. A coluna cortada no meio do glifo era a única pista que havia. */
 .perf-table-wrap {
   overflow-x: auto;
+  background:
+    linear-gradient(to right, var(--card) 40%, transparent) left / 28px 100% no-repeat local,
+    linear-gradient(to left, var(--card) 40%, transparent) right / 28px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.18), transparent) left / 12px 100%
+      no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.18), transparent) right / 12px 100%
+      no-repeat scroll;
 }
 .perf-table {
   border-collapse: collapse;
@@ -3771,9 +3787,10 @@ details[open] > summary .icon-chevron {
   gap: 4px;
   font-size: var(--fs-14);
 }
-.prev-ir {
+.card.prev-ir {
   padding: 12px 14px;
   font-size: var(--fs-14);
+  margin-top: var(--sp-16); /* colava no cartão da projeção */
 }
 .prev-empty {
   padding: 16px;
@@ -3839,9 +3856,13 @@ details[open] > summary .icon-chevron {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Link no meio da frase ("informar CNPJ"): 15px de altura. O padding vertical com margem
+   negativa dá 44px de alvo sem abrir a linha — o mesmo truque do `.asset-link`. */
 .prev-inline-link {
+  display: inline-block;
   font-size: inherit;
-  padding: 0;
+  padding: 14px 0;
+  margin: -14px 0;
   min-height: 0;
 }
 .prev-cnpj {
@@ -3860,6 +3881,33 @@ details[open] > summary .icon-chevron {
 .prev-entries h4 {
   margin: 0;
   font-size: var(--fs-14);
+}
+/* Seções recolhidas da conta: o título verde com a seta que gira (o mesmo idioma do
+   "Por que esse prazo") e, ao lado, o que está em uso. */
+.prev-fold > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+}
+.prev-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.prev-fold-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  color: var(--green);
+}
+.prev-fold-title h4 {
+  color: inherit;
+}
+.prev-fold-sub {
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums;
 }
 .prev-reajustes {
   margin: 0;
@@ -3920,6 +3968,17 @@ details[open] > summary .icon-chevron {
 .prev-seg-wrap .seg-btn {
   flex: 1 1 auto;
 }
+/* No celular, uma conta por linha: quebrando 2+1, a última ficava sozinha e centralizada,
+   e o seletor parecia um segmentado quebrado. */
+@media (max-width: 479px) {
+  .prev-seg-wrap {
+    flex-direction: column;
+  }
+}
+/* O subtítulo da conta (instituição, plano, tabela) quebra em vez de reticenciar. */
+.prev-account .card-name {
+  white-space: normal;
+}
 /* A cor da conta no seletor e no cartão: fora de um flex, o span precisa de bloco. */
 .prev-seg-wrap .perf-swatch,
 .prev-account .card-ticker .perf-swatch {
@@ -3927,6 +3986,7 @@ details[open] > summary .icon-chevron {
   vertical-align: -1px;
 }
 .prev-split-by {
+  margin-bottom: var(--sp-16); /* o cartão Evolução colava no seletor */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
