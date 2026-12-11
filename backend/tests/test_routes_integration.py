@@ -1,6 +1,8 @@
 """Integração HTTP: preferências e watchlist atrás da autenticação, com DB temporário."""
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -66,7 +68,9 @@ def _stub_cdi(monkeypatch):
     monkeypatch.setattr("app.clients.sgs_bcb.SgsClient.cdi_annual", fake_cdi)
 
 
-def test_fixed_income_account_and_yield(authed_client, _stub_cdi):
+def test_fixed_income_account_and_yield(authed_client, _stub_cdi, monkeypatch):
+    # "hoje" no dia do último saldo: com a data real, a conta estaria velha demais para projetar
+    monkeypatch.setattr("app.repositories.fixed_income_repo._hoje_br", lambda: date(2025, 2, 3))
     c = authed_client
     acc = c.post(
         "/api/fixed-income/accounts",
@@ -82,7 +86,8 @@ def test_fixed_income_account_and_yield(authed_client, _stub_cdi):
     assert upd["current_balance"] == 10_135.0
     assert abs(upd["last_yield_gain"] - 135.0) < 1e-6
     assert upd["last_yield_annual"] is not None
-    assert upd["month_yield_gain"] == 135.0 and upd["month_yield_from"] == "2025-01-02"
+    assert upd["month_yield_gain"] == 135.0 and upd["month_yield_estimated"] is False
+    assert upd["last_balance_stale"] is False
     assert upd["year_yield_gain"] is None  # um mês de histórico não responde pelo ano
     assert upd["pct_of_cdi"] is not None  # CDI veio do stub
     summary = c.get("/api/fixed-income/summary").json()

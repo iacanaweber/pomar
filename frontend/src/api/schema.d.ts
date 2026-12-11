@@ -974,15 +974,27 @@ export interface components {
        * @description Ganho do último mês (BRL).
        */
       month_yield_gain?: number | null;
-      /** Month Yield From */
-      month_yield_from?: string | null;
+      /**
+       * Month Yield Estimated
+       * @default false
+       */
+      month_yield_estimated: boolean;
       /**
        * Year Yield Gain
        * @description Ganho do último ano (BRL).
        */
       year_yield_gain?: number | null;
-      /** Year Yield From */
-      year_yield_from?: string | null;
+      /**
+       * Year Yield Estimated
+       * @default false
+       */
+      year_yield_estimated: boolean;
+      /**
+       * Last Balance Stale
+       * @description O último saldo lançado tem mais de um mês.
+       * @default false
+       */
+      last_balance_stale: boolean;
       /**
        * Pct Of Cdi
        * @description Rendimento do histórico como fração do CDI (1.0 = 100%).

@@ -1400,13 +1400,17 @@ select {
   font-size: var(--fs-14);
   min-width: 110px;
 }
-.reserve-metric-dates {
+/* Valor interpolado ou projetado: só o estilo muda, sem texto na tela (o leitor de tela
+   ouve "estimado"). 0.65 mantém o contraste acima de 4,5:1 sobre o --card nos dois temas. */
+.reserve-metric-estimated {
+  opacity: 0.65;
+}
+.reserve-metric-note {
   font-size: var(--fs-13);
   color: var(--muted);
 }
-/* Rodapé do cartão: a janela que a taxa cobre, e a última atualização como diagnóstico.
-   Sem isso a taxa aparecia sem contexto — "−2,5% a.a." de uma janela de 2 dias lia igual
-   a "−2,5% a.a." de um ano. */
+/* Rodapé do cartão: a janela que a taxa cobre. Sem isso a taxa aparecia sem contexto —
+   "−2,5% a.a." de uma janela de 2 dias lia igual a "−2,5% a.a." de um ano. */
 .reserve-window {
   margin: 0;
   padding: 0 14px 4px;

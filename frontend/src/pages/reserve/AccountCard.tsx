@@ -11,6 +11,12 @@ import { EntriesList } from "./EntriesList";
 import { EntryForm } from "./EntryForm";
 import { KIND_LABEL } from "./labels";
 
+/** Dias corridos entre duas datas ISO (aaaa-mm-dd), lidas em UTC para o fuso não mover o dia. */
+function diasCorridos(de?: string | null, ate?: string | null): number | null {
+  if (!de || !ate) return null;
+  return Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+}
+
 export function AccountCard({
   account,
   tag,
@@ -41,18 +47,35 @@ export function AccountCard({
       : null;
 
   // A última janela é curta e o usuário escolhe seu tamanho ao decidir quando atualizar o
-  // saldo — anualizá-la produzia a manchete errada. Fica como caixa (R$) e período.
-  const lastDays = account.last_yield_business_days ?? 0;
+  // saldo — anualizá-la produzia a manchete errada. Fica como caixa (R$) e período. Com o
+  // último saldo velho ela some: "últimos 7 dias" de dois meses atrás mentiria sem data, e o
+  // último mês, projetado até hoje, já cobre o período recente.
+  const lastDays = diasCorridos(account.last_yield_from, account.last_yield_to);
   const showLast =
     account.last_yield_gain != null &&
-    account.last_yield_from != null &&
-    account.last_yield_from !== account.history_yield_from;
+    lastDays != null &&
+    account.last_yield_from !== account.history_yield_from &&
+    !account.last_balance_stale;
 
-  // Quanto rendeu em R$, entre saldos lançados, fechando no último. O backend só manda o
-  // número quando o histórico cobre o período: parcial, repetiria o ganho acumulado.
+  // Quanto rendeu em R$, da janela mais longa para a mais curta. O rótulo diz o período, sem
+  // datas; o número interpolado ou projetado sai esmaecido. Ano e mês só vêm do backend
+  // quando o histórico cobre o período: parcial, repetiria o ganho acumulado.
   const recentes = [
-    { rotulo: "Último mês", ganho: account.month_yield_gain, desde: account.month_yield_from },
-    { rotulo: "Último ano", ganho: account.year_yield_gain, desde: account.year_yield_from },
+    {
+      rotulo: "Último ano",
+      ganho: account.year_yield_gain,
+      estimado: account.year_yield_estimated,
+    },
+    {
+      rotulo: "Último mês",
+      ganho: account.month_yield_gain,
+      estimado: account.month_yield_estimated,
+    },
+    {
+      rotulo: lastDays === 1 ? "Último dia" : `Últimos ${lastDays} dias`,
+      ganho: showLast ? account.last_yield_gain : null,
+      estimado: false,
+    },
   ];
 
   // Renomear em linha, não por `window.prompt`: a caixa nativa bloqueia, não é
@@ -139,16 +162,17 @@ export function AccountCard({
           </div>
         )}
         {recentes.map(
-          ({ rotulo, ganho, desde }) =>
-            ganho != null &&
-            desde != null &&
-            account.history_yield_to != null && (
+          ({ rotulo, ganho, estimado }) =>
+            ganho != null && (
               <div className="reserve-metric" key={rotulo}>
                 <span className="muted">{rotulo}</span>
-                <strong>{money(ganho)}</strong>
-                <span className="reserve-metric-dates">
-                  {isoToBR(desde)} → {isoToBR(account.history_yield_to)}
-                </span>
+                <strong className={estimado ? "reserve-metric-estimated" : undefined}>
+                  {money(ganho)}
+                  {estimado && <span className="sr-only"> (estimado)</span>}
+                </strong>
+                {ganho < 0 && (
+                  <span className="reserve-metric-note">o IR retido num resgate cai aqui</span>
+                )}
               </div>
             ),
         )}
@@ -157,14 +181,6 @@ export function AccountCard({
       <AccountClassification account={account} tag={tag} />
 
       {period && <p className="reserve-window">{period}</p>}
-      {showLast && (
-        <p className="reserve-window">
-          Última janela: {money(account.last_yield_gain!)} em {lastDays}{" "}
-          {lastDays === 1 ? "dia útil" : "dias úteis"} ({isoToBR(account.last_yield_from!)} →{" "}
-          {isoToBR(account.last_yield_to!)})
-          {account.last_yield_gain! < 0 && " · o IR retido num resgate cai aqui"}
-        </p>
-      )}
 
       <div className="reserve-actions">
         <button className="link-button" onClick={() => setOpen((v) => !v)}>

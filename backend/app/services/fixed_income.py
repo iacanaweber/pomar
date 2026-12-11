@@ -244,41 +244,6 @@ def _minus_months(d: date, months: int) -> date:
     return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
 
 
-def gain_since(entries: List[Dict], months: int) -> Optional[Dict]:
-    """Quanto a conta rendeu em R$ nos últimos `months` meses até o último saldo lançado.
-
-    As duas pontas são pontos observados: fecha no último saldo e abre no ponto lançado MAIS
-    PRÓXIMO do corte (fim − `months` meses; no empate, o mais antigo). Nada é interpolado nem
-    projetado até hoje, e por isso a janela erra o corte em até meio intervalo entre dois
-    lançamentos, para mais ou para menos — quem mostra exibe as datas. Abrir sempre ANTES do
-    corte errava só para mais: com saldos a cada duas semanas, o "último mês" cobria 43 dias.
-    É caixa, não taxa: não se anualiza (ver `last_yield`).
-
-    A conta é telescópica (saldo final de um sub-período = inicial do seguinte), então não
-    passa por `_dietz`: sub-período sem dia útil fica de fora da taxa, mas o caixa dele conta.
-
-    None quando o histórico começa depois do corte: o número repetiria o ganho acumulado. Essa
-    guarda vem antes da escolha do ponto mais próximo — senão 11 meses e meio de histórico
-    já respondiam pelo ano.
-    """
-    segs = _segments(entries)
-    if not segs:
-        return None
-    end = segs[-1]["d2"]
-    cutoff = _minus_months(end, months)
-    if segs[0]["d1"] > cutoff:
-        return None
-    k = min(range(len(segs)), key=lambda i: (abs((segs[i]["d1"] - cutoff).days), segs[i]["d1"]))
-    window = segs[k:]
-    flows = sum(a for s in window for _, a in s["flows"])
-    gain = window[-1]["end_amount"] - window[0]["start_capital"] - flows
-    return {
-        "gain": round(gain, 2),
-        "from_date": window[0]["d1"].isoformat(),
-        "to_date": end.isoformat(),
-    }
-
-
 # --- saldo estimado entre atualizações --------------------------------------------------
 
 # Histórico mínimo para a taxa da conta valer como projeção: um mês de pregão. Abaixo
@@ -346,6 +311,76 @@ def estimate_balance(
         "rate_annual": taxa,
     })
     return out
+
+
+# --- último mês / último ano ------------------------------------------------------------
+
+# Um saldo lançado a até uma semana do corte abre a janela como está. Mais longe que isso, o
+# valor no corte é interpolado entre os saldos vizinhos e o número sai marcado como estimado:
+# sem datas na tela, um "último mês" de 8 dias leria como um mês.
+NEAR_CUTOFF_DAYS = 7
+
+
+def balance_is_stale(entries: List[Dict], today: date) -> bool:
+    """O último SALDO lançado tem mais de um mês? Aporte não conta: não diz quanto rendeu."""
+    dates = [parse_date(e["entry_date"]) for e in entries if e["kind"] == "balance"]
+    return bool(dates) and max(dates) < _minus_months(today, 1)
+
+
+def _seg_gain(seg: Dict) -> float:
+    return seg["end_amount"] - seg["start_capital"] - sum(a for _, a in seg["flows"])
+
+
+def recent_gain(
+    entries: List[Dict], months: int, today: date, holidays: frozenset[date] = B3_HOLIDAYS
+) -> Optional[Dict]:
+    """Quanto a conta rendeu em R$ nos últimos `months` meses. É caixa, não taxa: não se
+    anualiza (ver `last_yield`).
+
+    A janela fecha no último saldo lançado. Se ele tem mais de um mês, fecha HOJE, e o trecho
+    depois dele é projetado pela taxa histórica da conta (`estimate_balance`): o "último mês"
+    de uma conta parada há seis semanas é o que terminou hoje, não o de seis semanas atrás.
+
+    Abre no ponto lançado mais próximo do corte (no empate, o mais antigo) quando ele está a
+    até `NEAR_CUTOFF_DAYS`; a soma é telescópica e não passa por `_dietz`, então o caixa de um
+    sub-período sem dia útil conta. Sem ponto perto, o sub-período que cruza o corte entra
+    pela fração de dias úteis depois dele.
+
+    `estimated` diz se algum trecho foi interpolado ou projetado. None quando o histórico
+    começa depois do corte (o número repetiria o ganho acumulado) ou quando a projeção não é
+    possível (histórico curto, taxa ≤ 0, conta esquecida há mais de três meses).
+    """
+    segs = _segments(entries)
+    if not segs:
+        return None
+    last = segs[-1]["d2"]
+    stale = balance_is_stale(entries, today)
+    end = today if stale else last
+    cutoff = _minus_months(end, months)
+    if segs[0]["d1"] > cutoff:
+        return None
+    gain, estimated = 0.0, False
+    if cutoff < last:
+        k = min(range(len(segs)), key=lambda i: (abs((segs[i]["d1"] - cutoff).days), segs[i]["d1"]))
+        if abs((segs[k]["d1"] - cutoff).days) <= NEAR_CUTOFF_DAYS:
+            gain += sum(_seg_gain(s) for s in segs[k:])
+        else:
+            estimated = True
+            for s in segs:
+                if s["d1"] >= cutoff:
+                    gain += _seg_gain(s)
+                elif s["d2"] > cutoff:
+                    bd = business_days_between(s["d1"], s["d2"], holidays)
+                    after = business_days_between(cutoff, s["d2"], holidays)
+                    gain += _seg_gain(s) * (after / bd if bd else 1.0)
+    if stale:
+        # As duas estimativas carregam os mesmos fluxos; a diferença é só o rendimento.
+        est = estimate_balance(entries, end, holidays)
+        if not est["estimated"]:
+            return None
+        gain += est["balance"] - estimate_balance(entries, max(cutoff, last), holidays)["balance"]
+        estimated = True
+    return {"gain": round(gain, 2), "estimated": estimated}
 
 
 EARMARKED_NA_CARTEIRA = (

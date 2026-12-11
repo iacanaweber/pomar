@@ -4,8 +4,9 @@ Persiste; o cálculo de saldo/rendimento é puro em `services/fixed_income.py`.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
+from zoneinfo import ZoneInfo
 
 from app.repositories.db import Database
 from app.services import fixed_income as fi
@@ -14,6 +15,11 @@ from app.util import from_cents, to_cents
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def _hoje_br() -> date:
+    """Hoje no Brasil — à parte para o teste poder fixar a data."""
+    return datetime.now(ZoneInfo("America/Sao_Paulo")).date()
 
 
 async def create_account(
@@ -79,9 +85,7 @@ async def add_entry(
 ) -> int:
     # default = data LOCAL do Brasil: com UTC, um lançamento depois das ~21h ganhava a
     # data de amanhã e distorcia a contagem de dias úteis do rendimento.
-    from zoneinfo import ZoneInfo
-
-    entry_date = (entry_date or datetime.now(ZoneInfo("America/Sao_Paulo")).date().isoformat())[:10]
+    entry_date = (entry_date or _hoje_br().isoformat())[:10]
     return await db.insert(
         """INSERT INTO fixed_income_entries (account_id, kind, amount, entry_date, note, created_at)
            VALUES (?, ?, ?, ?, ?, ?)""",
@@ -109,8 +113,9 @@ async def account_summary(db: Database, account: Dict[str, Any]) -> Dict[str, An
     entries = await list_entries(db, account["id"])
     hy = fi.history_yield(entries)
     ly = fi.last_yield(entries)
-    month = fi.gain_since(entries, 1)
-    year = fi.gain_since(entries, 12)
+    hoje = _hoje_br()
+    month = fi.recent_gain(entries, 1, hoje)
+    year = fi.recent_gain(entries, 12, hoje)
     return {
         "id": account["id"],
         "name": account["name"],
@@ -135,9 +140,10 @@ async def account_summary(db: Database, account: Dict[str, Any]) -> Dict[str, An
         "last_yield_to": ly["to_date"] if ly else None,
         "last_yield_business_days": ly["business_days"] if ly else None,
         "month_yield_gain": month["gain"] if month else None,
-        "month_yield_from": month["from_date"] if month else None,
+        "month_yield_estimated": bool(month and month["estimated"]),
         "year_yield_gain": year["gain"] if year else None,
-        "year_yield_from": year["from_date"] if year else None,
+        "year_yield_estimated": bool(year and year["estimated"]),
+        "last_balance_stale": fi.balance_is_stale(entries, hoje),
     }
 
 

@@ -360,6 +360,13 @@ def test_minus_months_cai_no_ultimo_dia_do_mes_curto():
     assert fi._minus_months(date(2026, 12, 10), 12) == date(2025, 12, 10)
 
 
+def _rg(entries, months, today=None):
+    """`recent_gain` com hoje = o último saldo (a conta em dia), salvo quando o teste diz."""
+    if today is None:
+        today = max(date.fromisoformat(e["entry_date"]) for e in entries if e["kind"] == "balance")
+    return fi.recent_gain(entries, months, today)
+
+
 def test_ultimo_mes_abre_no_saldo_lancado_mais_proximo_do_corte():
     """Corte em 10/11: o saldo de 07/11 (3 dias antes) abre a janela, não o de 14/11 (4 depois)."""
     entries = [
@@ -368,8 +375,7 @@ def test_ultimo_mes_abre_no_saldo_lancado_mais_proximo_do_corte():
         _ev("balance", 10_040.0, "2026-11-14"),
         _ev("balance", 10_100.0, "2026-12-10"),
     ]
-    m = fi.gain_since(entries, 1)
-    assert m == {"gain": 80.0, "from_date": "2026-11-07", "to_date": "2026-12-10"}
+    assert _rg(entries, 1) == {"gain": 80.0, "estimated": False}
 
 
 def test_ultimo_mes_nao_volta_ate_um_saldo_distante_antes_do_corte():
@@ -380,8 +386,7 @@ def test_ultimo_mes_nao_volta_ate_um_saldo_distante_antes_do_corte():
         _ev("balance", 10_040.0, "2026-11-11"),
         _ev("balance", 10_140.0, "2026-12-10"),
     ]
-    m = fi.gain_since(entries, 1)
-    assert m["from_date"] == "2026-11-11" and m["gain"] == 100.0
+    assert _rg(entries, 1) == {"gain": 100.0, "estimated": False}
 
 
 def test_historico_que_quase_cobre_o_periodo_nao_responde_por_ele():
@@ -390,7 +395,7 @@ def test_historico_que_quase_cobre_o_periodo_nao_responde_por_ele():
         _ev("balance", 10_000.0, "2025-12-11"),
         _ev("balance", 11_000.0, "2026-12-10"),
     ]
-    assert fi.gain_since(entries, 12) is None
+    assert _rg(entries, 12) is None
 
 
 def test_ultimo_mes_nao_conta_aporte_como_ganho_nem_resgate_como_perda():
@@ -401,7 +406,7 @@ def test_ultimo_mes_nao_conta_aporte_como_ganho_nem_resgate_como_perda():
         _ev("withdrawal", 3_000.0, "2026-12-02"),
         _ev("balance", 9_080.0, "2026-12-10"),
     ]
-    assert fi.gain_since(entries, 1)["gain"] == 80.0
+    assert _rg(entries, 1)["gain"] == 80.0
 
 
 def test_historico_mais_curto_que_o_periodo_nao_tem_numero():
@@ -409,9 +414,9 @@ def test_historico_mais_curto_que_o_periodo_nao_tem_numero():
         _ev("balance", 10_000.0, "2026-11-20"),
         _ev("balance", 10_050.0, "2026-12-10"),
     ]
-    assert fi.gain_since(entries, 1) is None
-    assert fi.gain_since(entries, 12) is None
-    assert fi.gain_since([], 1) is None
+    assert _rg(entries, 1) is None
+    assert _rg(entries, 12) is None
+    assert fi.recent_gain([], 1, date(2026, 12, 10)) is None
 
 
 def test_saldos_no_mesmo_dia_com_resgate_entre_eles_nao_somem_da_janela():
@@ -423,7 +428,7 @@ def test_saldos_no_mesmo_dia_com_resgate_entre_eles_nao_somem_da_janela():
         _ev("balance", 9_065.0, "2026-12-01"),
         _ev("balance", 9_080.0, "2026-12-10"),
     ]
-    assert fi.gain_since(entries, 1)["gain"] == 80.0
+    assert _rg(entries, 1)["gain"] == 80.0
 
 
 def test_conta_aberta_por_aporte_antes_do_corte_abre_no_capital_zero():
@@ -433,8 +438,7 @@ def test_conta_aberta_por_aporte_antes_do_corte_abre_no_capital_zero():
         _ev("balance", 10_030.0, "2026-11-17"),
         _ev("balance", 10_090.0, "2026-12-10"),
     ]
-    m = fi.gain_since(entries, 1)
-    assert m["gain"] == 90.0 and m["from_date"] == "2026-11-03"
+    assert _rg(entries, 1) == {"gain": 90.0, "estimated": False}
 
 
 def test_janela_que_cobre_o_historico_inteiro_bate_com_o_ganho_acumulado():
@@ -446,4 +450,66 @@ def test_janela_que_cobre_o_historico_inteiro_bate_com_o_ganho_acumulado():
         _ev("withdrawal", 500.0, "2026-09-01"),
         _ev("balance", 5_990.0, "2026-11-05"),
     ]
-    assert fi.gain_since(entries, 12)["gain"] == fi.history_yield(entries)["gain"] == 490.0
+    assert _rg(entries, 12)["gain"] == fi.history_yield(entries)["gain"] == 490.0
+
+
+def test_lacuna_em_volta_do_corte_interpola_e_marca_estimado():
+    """Saldos em 20/10 e 02/12, corte em 10/11: nenhum a até 7 dias. O sub-período que cruza
+    o corte entra pela fração de dias úteis depois dele — abrir em 02/12 dava um "mês" de 8
+    dias, e em 20/10 um de 51."""
+    entries = [
+        _ev("balance", 10_000.0, "2026-10-20"),
+        _ev("balance", 10_120.0, "2026-12-02"),
+        _ev("balance", 10_150.0, "2026-12-10"),
+    ]
+    bd = fi.business_days_between(date(2026, 10, 20), date(2026, 12, 2))
+    depois = fi.business_days_between(date(2026, 11, 10), date(2026, 12, 2))
+    m = _rg(entries, 1)
+    assert m["estimated"] is True
+    assert m["gain"] == round(30.0 + 120.0 * depois / bd, 2)
+
+
+def test_saldo_de_mais_de_um_mes_projeta_o_mes_ate_hoje():
+    """Último saldo em 06/05 e hoje 20/06: o "último mês" é 20/05 → 20/06, todo projetado
+    pela taxa da conta (12% a.a.), não o mês que terminou em 06/05."""
+    entries, ultimo = _historico_a_12()
+    hoje = date(2026, 6, 20)
+    assert fi.balance_is_stale(entries, hoje)
+    m = fi.recent_gain(entries, 1, hoje)
+    assert m["estimated"] is True
+    d = 1.12 ** (1 / 252) - 1
+    ate_corte = fi.business_days_between(date(2026, 5, 6), date(2026, 5, 20))
+    ate_hoje = fi.business_days_between(date(2026, 5, 6), hoje)
+    assert m["gain"] == pytest.approx(ultimo * ((1 + d) ** ate_hoje - (1 + d) ** ate_corte), abs=0.02)
+
+
+def test_ano_com_saldo_velho_soma_o_observado_e_a_cauda_projetada():
+    entries = [
+        _ev("balance", 10_000.0, "2025-06-02"),
+        _ev("balance", 10_100.0, "2025-07-14"),
+        _ev("balance", 10_600.0, "2026-01-05"),
+        _ev("balance", 11_200.0, "2026-06-01"),
+    ]
+    hoje = date(2026, 7, 15)  # corte em 15/07/2025, a um dia do saldo de 14/07
+    cauda = fi.estimate_balance(entries, hoje)
+    assert cauda["estimated"] is True
+    y = fi.recent_gain(entries, 12, hoje)
+    assert y["estimated"] is True
+    assert y["gain"] == round(1_100.0 + cauda["balance"] - 11_200.0, 2)
+
+
+def test_sem_projecao_possivel_o_numero_nao_aparece():
+    entries, _ = _historico_a_12()
+    # esquecida: de 06/05 a 30/09 passa dos 63 dias úteis que a projeção aceita
+    assert fi.recent_gain(entries, 1, date(2026, 9, 30)) is None
+    # histórico curto (menos de 21 dias úteis): a taxa da conta não vale como projeção
+    curto = [_ev("balance", 10_000.0, "2026-04-01"), _ev("balance", 10_030.0, "2026-04-15")]
+    assert fi.recent_gain(curto, 1, date(2026, 6, 1)) is None
+
+
+def test_aporte_recente_nao_tira_a_conta_de_velha():
+    entries, _ = _historico_a_12()
+    entries.append(_ev("deposit", 1_000.0, "2026-06-15"))
+    assert fi.balance_is_stale(entries, date(2026, 6, 20)) is True
+    assert fi.balance_is_stale(entries, date(2026, 6, 6)) is False
+    assert fi.balance_is_stale([_ev("deposit", 100.0, "2026-01-02")], date(2026, 6, 20)) is False
