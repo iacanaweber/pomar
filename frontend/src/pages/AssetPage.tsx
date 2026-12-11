@@ -92,7 +92,7 @@ function AssetLabels({ ticker, assetClass }: { ticker: string; assetClass: strin
             value={bucket?.code ?? ""}
             onChange={(e) => salvar("bucket", e.target.value, buckets.data)}
           >
-            <option value="">Automática ({assetClass})</option>
+            <option value="">Automática ({classLabel(assetClass)})</option>
             {(buckets.data ?? []).map((l) => (
               <option key={l.id} value={l.code}>
                 {l.name}

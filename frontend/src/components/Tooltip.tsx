@@ -57,9 +57,13 @@ export function Tooltip({ metricKey, children }: { metricKey: string; children: 
         Math.max(MARGEM, gatilho.left - MARGEM),
         window.innerWidth - MARGEM - largura,
       );
+      // O chão é a barra de abas quando ela está fixa no rodapé (celular): a caixa não
+      // pode descer por cima dela.
+      const barra = document.querySelector("nav.tabs")?.getBoundingClientRect();
+      const chao = barra && barra.top > window.innerHeight / 2 ? barra.top : window.innerHeight;
       const embaixo = gatilho.bottom + MARGEM;
       const top =
-        embaixo + altura > window.innerHeight - MARGEM && gatilho.top - MARGEM - altura >= MARGEM
+        embaixo + altura > chao - MARGEM && gatilho.top - MARGEM - altura >= MARGEM
           ? gatilho.top - MARGEM - altura
           : embaixo;
       setPos({ left, top });

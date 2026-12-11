@@ -24,6 +24,19 @@ import { Tooltip } from "./Tooltip";
 /** "2%", "3,5%", "5%": a taxa como a tela fala dela. */
 const taxa = (r: number) => `${num(r * 100, Number.isInteger(r * 100) ? 0 : 1)}%`;
 
+/** Faixa compacta numa linha só, logo abaixo do valor em R$: "40–42 mil" quando as
+ *  pontas têm a mesma unidade, "R$ 950 a R$ 1,2 mil" quando não. Em 13px, "R$ 40 mil a
+ *  R$ 42 mil" quebrava em três linhas a 360px e fazia a tabela rolar. */
+function faixa(baixo: number, alto: number): string {
+  const partes = (v: number) => moneyCompact(v).match(/^(−?R\$\u00a0)(.+?)(\u00a0(?:mil|mi))?$/);
+  const a = partes(baixo);
+  const b = partes(alto);
+  if (a && b && a[1] === b[1] && (a[3] ?? "") === (b[3] ?? "")) {
+    return `${a[1].replace("R$\u00a0", "")}${a[2]}–${b[2]}${a[3] ?? ""}`;
+  }
+  return `${moneyCompact(baixo)} a ${moneyCompact(alto)}`;
+}
+
 /** O aporte como o campo o mostra: "4.196,93". */
 const campo = (v: number) =>
   v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -374,9 +387,7 @@ export function ProjectionView({
                     {/* Em prazo curto a faixa arredondada vira "R$ 65 mil a R$ 65 mil":
                         ruído, não informação. */}
                     {moneyCompact(baixa[k]) !== moneyCompact(alta[k]) && (
-                      <span className="muted proj-sub">
-                        {moneyCompact(baixa[k])} a {moneyCompact(alta[k])}
-                      </span>
+                      <span className="muted proj-sub proj-faixa">{faixa(baixa[k], alta[k])}</span>
                     )}
                   </td>
                   <td>{moneyCompact(sustainableIncome(escolhida.values[k], floor))}</td>

@@ -531,9 +531,11 @@ select {
   cursor: pointer;
   min-height: 44px;
 }
+/* Desabilitado é "não há o que fazer", não "espere": o cursor de espera ficou para o
+   estado de envio, que já troca o rótulo ("Salvando", "Calculando"). */
 .primary:disabled {
-  opacity: 0.6;
-  cursor: wait;
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 /* Banners */
@@ -693,6 +695,13 @@ select {
   line-height: 1;
   vertical-align: baseline;
 }
+/* Dentro de tabela que rola, a área extra à direita passava da última coluna e criava
+   rolagem lateral (a tabela da Projeção cabia e passou a rolar 8px). Lá ela cresce só
+   para a esquerda: ~31px de alvo, acima do piso de 24. */
+.perf-table-wrap .tip-trigger {
+  padding-right: 0;
+  margin-right: 0;
+}
 /* O ⓘ era um glifo de 10px com `vertical-align: super` e um hack de padding para chegar
    perto de tocável. Como SVG de 14px ele alinha na linha e é alvo de verdade. */
 .tip-mark {
@@ -790,7 +799,8 @@ select {
 .tip-mark,
 .icon-inline,
 .link-button .icon,
-.basket-head .icon {
+.basket-head .icon,
+.banner .icon {
   display: inline-block;
   vertical-align: -0.18em;
 }
@@ -1458,6 +1468,10 @@ details[open] > summary .icon-chevron {
   justify-content: space-between;
   align-items: center;
 }
+.goal-head .link-button {
+  min-width: 44px;
+  justify-content: center;
+}
 .goal-bar {
   margin: 10px 0 6px;
 }
@@ -1493,7 +1507,14 @@ details[open] > summary .icon-chevron {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+  /* Rótulo que quebra em duas linhas ("Ganho acumulado") não desce o valor dele. */
+  align-items: end;
   padding: 0 14px 10px;
+}
+/* O trio dos rendimentos recentes começa sempre numa fileira própria, com ou sem o
+   "Ganho acumulado" antes dele. */
+.reserve-metric:not(.reserve-metric-recente) + .reserve-metric-recente {
+  grid-column: 1;
 }
 .reserve-metric {
   display: flex;
@@ -1531,6 +1552,11 @@ details[open] > summary .icon-chevron {
 }
 .reserve-archive {
   color: var(--danger);
+}
+/* Arquivar é reversível (os lançamentos ficam): recua em vez de alarmar. O vermelho fica
+   para a lixeira, que apaga. */
+.reserve-archive-quiet {
+  color: var(--muted);
 }
 /* A lixeira do lançamento: 18px de largura numa ação que apaga dado. */
 .reserve-entry .reserve-archive {
@@ -1826,6 +1852,10 @@ details[open] > summary .icon-chevron {
 .plan-restored {
   font-size: var(--fs-14);
   margin: 10px 0 0;
+}
+/* Velho, ele vira banner: precisa do vão de banner até o cartão de renda fixa. */
+.banner.plan-restored {
+  margin-bottom: var(--sp-16);
 }
 
 /* Retorno da posição (Carteira) */
@@ -3056,10 +3086,6 @@ details[open] > summary .icon-chevron {
 }
 /* O rótulo do eixo Y mora dentro da área e pode cair sobre uma linha: o halo na cor do
    card o mantém legível sem caixa de fundo. */
-.chart-tick-bg {
-  fill: var(--card);
-  opacity: 0.85;
-}
 .chart-tick-y {
   paint-order: stroke;
   stroke: var(--card);
@@ -3279,6 +3305,17 @@ details[open] > summary .icon-chevron {
   font-size: var(--fs-13);
   font-weight: 400;
 }
+.proj-faixa {
+  white-space: nowrap;
+}
+/* Em 360px a tabela da projeção tem de caber inteira: com a faixa em 13px, a coluna
+   Renda/mês ia para trás da rolagem. O recheio das células cede, o texto não. */
+@media (max-width: 379px) {
+  .perf-table.proj-table th,
+  .perf-table.proj-table td {
+    padding-inline: 2px;
+  }
+}
 .proj-notes {
   margin: 0;
   padding-left: 18px;
@@ -3384,10 +3421,18 @@ details[open] > summary .icon-chevron {
   background:
     linear-gradient(to right, var(--card) 40%, transparent) left / 28px 100% no-repeat local,
     linear-gradient(to left, var(--card) 40%, transparent) right / 28px 100% no-repeat local,
-    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.18), transparent) left / 12px 100%
-      no-repeat scroll,
-    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.18), transparent) right / 12px 100%
-      no-repeat scroll;
+    radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in oklab, var(--ink) 22%, transparent),
+        transparent
+      )
+      left / 12px 100% no-repeat scroll,
+    radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in oklab, var(--ink) 22%, transparent),
+        transparent
+      )
+      right / 12px 100% no-repeat scroll;
 }
 .perf-table {
   border-collapse: collapse;
@@ -3758,8 +3803,12 @@ details[open] > summary .icon-chevron {
 .reserve-archived-list {
   margin-top: var(--sp-8);
 }
+/* Fio da cor do card entre as fatias: com a rampa da classe, fatias vizinhas de ETF
+   ficavam quase iguais no escuro e a rosca virava um bloco só. */
 .pie-slice {
   cursor: pointer;
+  stroke: var(--card);
+  stroke-width: 1.5px;
 }
 @media (prefers-reduced-motion: no-preference) {
   .pie-slice {

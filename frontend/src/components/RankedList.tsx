@@ -89,8 +89,9 @@ function AssetCard({
           </span>
         ) : legado ? (
           // O risco vem dos fundamentos de ação e FII: num ETF ele não diz nada e saiu (escolha
-          // do usuário). Aqui ganha texto e a forma do semáforo — era uma bolinha só de cor.
-          <span className={`ceiling-chip ${riskClass}`}>
+          // do usuário). Aqui ganha texto, no selo do /ativo — era uma bolinha só de cor. Sem
+          // o triângulo do semáforo: ele quer dizer posição contra o preço-teto.
+          <span className={`risk-seal ${riskClass}`}>
             {RISK_LABEL[asset.risk_level ?? "verde"] ?? asset.risk_level}
           </span>
         ) : null}
