@@ -82,7 +82,8 @@ def _plan_reasons(item: PlanAsset, classes_at_target: set[str]) -> list[str]:
     if item.basket_target_pct is not None and item.basket_current_pct is not None:
         gap_pp = (item.basket_target_pct - item.basket_current_pct) * 100
         if gap_pp >= GAP_PP_MIN:
-            out.append(f"{gap_pp:.1f} p.p. abaixo do alvo em {label}")
+            # Vírgula decimal, como todo número da tela ("−2,9 p.p." no diagnóstico ao lado).
+            out.append(f"{gap_pp:.1f}".replace(".", ",") + f" p.p. abaixo do alvo em {label}")
     if item.bazin_below_ceiling and item.bazin_margin:
         out.append(f"Desconto de {item.bazin_margin * 100:.0f}% sobre o preço-teto de Bazin")
     if item.suggested is None:

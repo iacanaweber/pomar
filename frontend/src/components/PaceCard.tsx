@@ -142,6 +142,35 @@ export function PaceCard({
                       </text>
                     </>
                   )}
+                  {/* O ritmo recente ganha lugar no gráfico: um traço na altura da mediana,
+                      só sobre os meses de onde ela sai. A média atravessa tudo; a mediana, só
+                      o fim — a comparação que o card faz em texto, à vista. */}
+                  {ritmo.recent_median != null &&
+                    ritmo.pace != null &&
+                    (ritmo.recent_median_months ?? 0) > 0 &&
+                    meses.length >= (ritmo.recent_median_months ?? 0) &&
+                    (() => {
+                      const k = ritmo.recent_median_months ?? 0;
+                      const x1 = x(meses.length - k) - larg / 2 - 3;
+                      const yr = y(ritmo.recent_median);
+                      const longeDaMedia = Math.abs(yr - y(ritmo.pace)) >= 14;
+                      return (
+                        <>
+                          <line
+                            x1={x1}
+                            x2={x(meses.length - 1) + larg / 2 + 3}
+                            y1={yr}
+                            y2={yr}
+                            className="pace-recente-linha"
+                          />
+                          {longeDaMedia && (
+                            <text x={x1} y={yr - 5} className="chart-tick chart-tick-y">
+                              recente
+                            </text>
+                          )}
+                        </>
+                      );
+                    })()}
                 </>
               );
             }}

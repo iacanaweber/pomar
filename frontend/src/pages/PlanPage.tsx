@@ -20,6 +20,12 @@ import type { PlanRequest } from "../types";
 import { classLabel } from "../lib/classes";
 import { money, pct, shortDateTime } from "../lib/format";
 import { Icon } from "../components/Icon";
+import { Skeleton } from "../components/Skeleton";
+
+/** A partir de quantos dias o plano persistido deixa de ser "o último" e vira "velho":
+ *  posições e preços já andaram, e as cotas dele não valem mais. Ir à corretora no dia
+ *  seguinte é o uso normal; uma semana depois, não. */
+const PLANO_VELHO_DIAS = 3;
 
 export function PlanPage() {
   const preferences = usePreferences();
@@ -37,6 +43,13 @@ export function PlanPage() {
   // ir à corretora e voltar não perde mais nada (nem repete o POST de 60s).
   const result = plan.data ?? latest.data;
   const isRestored = !plan.data && !!latest.data;
+  // O relógio de quando a tela abriu: suficiente para contar dias, e puro no render.
+  const [agora] = useState(() => Date.now());
+  const idadeDias =
+    isRestored && result?.created_at
+      ? Math.floor((agora - new Date(result.created_at).getTime()) / 86_400_000)
+      : 0;
+  const planoVelho = idadeDias >= PLANO_VELHO_DIAS;
 
   // A MESMA conta que a Carteira faz. Deliberado: o desvio precisa bater entre as duas
   // telas, e `buildComparison` é a única implementação testada dele.
@@ -89,6 +102,10 @@ export function PlanPage() {
           No celular as duas colunas empilham na mesma ordem de antes. */}
       <div className="plan-layout">
         <aside className="plan-diag" aria-label="Hoje contra o alvo">
+          {/* Enquanto a carteira vem, um bloco do tamanho do diagnóstico segura o lugar: sem
+              ele, o diagnóstico e o ritmo entravam depois e empurravam o formulário — que já
+              está com o foco no campo do aporte. */}
+          {portfolio.isPending && <Skeleton blocks={["md"]} label="Carregando o diagnóstico" />}
           {!portfolio.isPending && (
             <HojeVsAlvo
               comparison={comparison}
@@ -101,7 +118,7 @@ export function PlanPage() {
               }}
             />
           )}
-          <PaceCard ritmo={pace.data} />
+          {pace.isPending ? <Skeleton blocks={["sm"]} /> : <PaceCard ritmo={pace.data} />}
         </aside>
 
         <div className="plan-main">
@@ -112,6 +129,7 @@ export function PlanPage() {
             onSubmit={submit}
             onFloorShareChange={setAjustePiso}
             floorEffect={efeitoDoPiso}
+            aporteDoUltimoPlano={latest.data?.aporte}
           />
 
           {/* O plano leva até 60 segundos. Sem região viva, quem usa leitor de tela aperta o
@@ -143,11 +161,22 @@ export function PlanPage() {
 
           {result && (
             <>
-              {isRestored && (
-                <p className="muted plan-restored">
-                  Último plano{result.created_at ? `, de ${shortDateTime(result.created_at)}` : ""}.
-                </p>
-              )}
+              {/* O plano persistido diz de quando é e para quanto: era só uma linha apagada, e
+                  um plano de dez dias atrás parecia o vigente. Velho, ele vira aviso. */}
+              {isRestored &&
+                (planoVelho ? (
+                  <div className="banner banner-warn plan-restored">
+                    <Icon name="alert" size={15} /> Plano de {shortDateTime(result.created_at)}, há{" "}
+                    {idadeDias} dias, para {money(result.aporte)}: posições e preços mudaram desde
+                    então. Calcule de novo antes de comprar.
+                  </div>
+                ) : (
+                  <p className="muted plan-restored">
+                    Último plano
+                    {result.created_at ? `, de ${shortDateTime(result.created_at)}` : ""}, para{" "}
+                    {money(result.aporte)}.
+                  </p>
+                ))}
               {(result.classes_skipped ?? []).length > 0 && (
                 <div className="banner banner-warn">
                   <Icon name="alert" size={15} /> Sem composição definida:{" "}

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import type { PlanRequest, Preferences } from "../types";
 import { useSavePreferences } from "../api/queries";
 import { ALLOCATION_CLASSES, byWeightDesc, CLASS_LABEL, INVESTABLE_CLASSES } from "../lib/classes";
-import { parseBRL } from "../lib/format";
+import { money, parseBRL } from "../lib/format";
 import { pctToShare, shareToPct } from "../lib/basket";
 import { MutationError } from "./MutationError";
 import { SavedToast } from "./SavedToast";
@@ -24,6 +24,9 @@ interface Props {
   /** O efeito do teto, em uma frase, logo abaixo do slider: no celular o diagnóstico que
    *  ele muda fica duas telas acima, e mexer sem ver nada mudar parecia não funcionar. */
   floorEffect?: (share: number) => string | null;
+  /** O aporte do último plano: campo vazio calcula com ELE (e o mostra), e não com um
+   *  padrão escondido — a lista abaixo diz "compras sugeridas para" esse valor. */
+  aporteDoUltimoPlano?: number | null;
 }
 
 /** Aporte assumido quando o campo fica vazio — só para VER as recomendações. */
@@ -36,13 +39,27 @@ export function PlanControls({
   onSubmit,
   onFloorShareChange,
   floorEffect,
+  aporteDoUltimoPlano,
 }: Props) {
   const [aporte, setAporte] = useState("");
   const [touched, setTouched] = useState(false);
   const [advanced, setAdvanced] = useState(false);
-  // Classes marcadas para ESTE aporte. Começa com todas: a escolha é do momento
-  // ("hoje só quero FII"), não uma configuração — por isso não é persistida.
+  // Classes marcadas para ESTE aporte. A escolha é do momento ("hoje só quero FII"), não
+  // uma configuração — por isso não é persistida. Começa com todas as que fazem parte do
+  // alvo (ver a hidratação abaixo).
   const [selected, setSelected] = useState<string[]>([...INVESTABLE_CLASSES]);
+  // Segundos desde o "Calcular": o plano leva até um minuto, e só o rótulo "Calculando"
+  // parecia travado depois de dez segundos.
+  const [segundos, setSegundos] = useState(0);
+  useEffect(() => {
+    if (!loading) return;
+    const inicio = Date.now();
+    const t = setInterval(() => setSegundos(Math.floor((Date.now() - inicio) / 1000)), 1000);
+    return () => {
+      clearInterval(t);
+      setSegundos(0);
+    };
+  }, [loading]);
 
   const [minTicket, setMinTicket] = useState("100");
   // Number, não string: um `range` não tem estado intermediário inválido para digitar.
@@ -64,9 +81,20 @@ export function PlanControls({
     setFloorSharePct(shareToPct(preferences.reserve_floor_share));
     onFloorShareChange?.(preferences.reserve_floor_share);
     if (preferences.aporte_default) setAporte(String(preferences.aporte_default));
+    // Classe com meta 0% e sem cesta não recebe nada: marcada, ela prometia um efeito que
+    // não existe e fazia todo plano voltar com "Sem composição definida". Fica desmarcada
+    // (e marcável). Meta > 0 sem cesta continua marcada: aí o aviso é de verdade.
+    const cestas = preferences.class_targets ?? {};
+    setSelected(
+      INVESTABLE_CLASSES.filter(
+        (c) => Object.keys(cestas[c] ?? {}).length > 0 || (preferences.targets?.[c] ?? 0) > 0,
+      ),
+    );
   }, [preferences, onFloorShareChange]);
 
   const blank = aporte.trim() === "";
+  const aporteVazio =
+    aporteDoUltimoPlano && aporteDoUltimoPlano > 0 ? aporteDoUltimoPlano : APORTE_PADRAO;
   const baskets = preferences?.class_targets ?? {};
   const targets = preferences?.targets ?? {};
   const sizeOf = (cls: string) => Object.keys(baskets[cls] ?? {}).length;
@@ -82,7 +110,7 @@ export function PlanControls({
     // Campo vazio simula com o valor padrão — ver o plano não deve custar uma digitação
     // toda vez. Texto NÃO vazio e inválido continua sendo erro: um "2.00o" digitado errado
     // virando um plano silencioso de R$ 2.000 seria pior do que não gerar plano nenhum.
-    const value = blank ? APORTE_PADRAO : parseBRL(aporte);
+    const value = blank ? aporteVazio : parseBRL(aporte);
     if (!(value > 0)) return null;
     return {
       aporte: value,
@@ -130,7 +158,8 @@ export function PlanControls({
           <span>R$</span>
           <input
             inputMode="decimal"
-            placeholder="2000"
+            // Sem o "R$" (ele já está ao lado) e no formato do app; vazio calcula com ele.
+            placeholder={money(aporteVazio).replace(/^R\$\s*/, "")}
             value={aporte}
             onChange={(e) => setAporte(e.target.value)}
             autoFocus
@@ -152,8 +181,10 @@ export function PlanControls({
                   <span className="class-chip-name">{CLASS_LABEL[cls]}</span>
                   {n > 0 ? (
                     <span className="class-chip-meta">{n} ativos</span>
-                  ) : (
+                  ) : (targets[cls] ?? 0) > 0 ? (
                     <span className="class-chip-meta warn">sem composição</span>
+                  ) : (
+                    <span className="class-chip-meta">fora do alvo</span>
                   )}
                 </label>
               );
@@ -258,7 +289,7 @@ export function PlanControls({
       )}
 
       <button className="primary" type="submit" disabled={loading || usable.length === 0}>
-        {loading ? "Calculando" : "Calcular plano"}
+        {loading ? (segundos > 0 ? `Calculando · ${segundos} s` : "Calculando") : "Calcular plano"}
       </button>
       {hasAnyBasket && usable.length === 0 && (
         <span className="field-error">

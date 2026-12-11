@@ -177,6 +177,8 @@
   /* Superfície de DESTAQUE (selecionado, sugestão, desconto). Mais saturada que o --bg,
      já que agora é ela, e não uma borda --leaf, que marca o destaque. muted-tinted 4,72:1. */
   --chip-bg: #dcecda;
+  /* Amplitude da rampa sequencial dentro de uma classe (`step` em lib/viz.ts). */
+  --ramp-span: 42%;
   --hover: #f3f7f3;
   --on-accent: #ffffff;
   --danger: #c62828;
@@ -269,6 +271,8 @@
   --track-leaf: #162216;
   --muted-tinted: var(--muted); /* no escuro o --muted já passa com folga (6,75:1) */
   --chip-bg: #233122;
+  /* No escuro o card é o polo escuro: com 42% os degraus menores sumiam no trilho. */
+  --ramp-span: 26%;
   --hover: #212b1e;
   --on-accent: #0c120a;
   --danger: #ef5350;
@@ -499,6 +503,11 @@ h3 {
   font-size: var(--fs-20);
   width: 100%;
   font-weight: 700;
+}
+/* O placeholder herdava o negrito de 20px e parecia um valor já digitado. */
+.money input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
 }
 /* 16px mínimo em campos de formulário: abaixo disso o Safari iOS força zoom ao focar. */
 select {
@@ -795,8 +804,31 @@ select {
 .icon-chevron {
   transition: transform 0.15s;
 }
-[aria-expanded="true"] .icon-chevron {
+[aria-expanded="true"] .icon-chevron,
+details[open] > summary .icon-chevron {
   transform: rotate(180deg);
+}
+/* "Por que…": a explicação que fica a um toque. Mesmo idioma do "Ajustes avançados" —
+   texto verde com a seta que gira —, e 44px de alvo. */
+.por-que > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-6);
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--green);
+  font-weight: 600;
+  font-size: var(--fs-14);
+}
+.por-que > summary::-webkit-details-marker {
+  display: none;
+}
+.por-que[open] > summary {
+  margin-bottom: var(--sp-4);
+}
+.por-que > p + p {
+  margin-top: var(--sp-6);
 }
 @media (prefers-reduced-motion: reduce) {
   .icon-chevron {
@@ -2053,11 +2085,10 @@ select {
   --track: var(--track-leaf);
   --muted: var(--muted-tinted);
 }
-.card-risk {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: currentColor;
+/* Número dentro de título em Fraunces: volta para a Plex tabular. */
+.num {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Selo de risco factual no detalhe do ativo (texto, nunca só cor). */
@@ -3121,6 +3152,13 @@ select {
   stroke-dasharray: 6 3;
   opacity: 0.7;
 }
+/* O ritmo recente: frio (LER), pontilhado curto para não se confundir com a média. */
+.pace-recente-linha {
+  stroke: var(--sereno);
+  stroke-width: 2.5;
+  stroke-dasharray: 2 3;
+  stroke-linecap: round;
+}
 
 /* ===== Projeção ===== */
 .proj-inputs {
@@ -3354,6 +3392,19 @@ select {
   .cmp-tabela tbody th,
   .cmp-tabela td:last-child {
     white-space: normal;
+  }
+  /* Recuo pendente: quando "Renda fixa" quebra, "fixa" alinha com "Renda", e não embaixo
+     do quadradinho de cor (8px + 6px de margem = 14px). */
+  .cmp-tabela tbody th {
+    padding-left: calc(var(--sp-4) + 14px);
+    text-indent: -14px;
+  }
+}
+/* A coluna Falta é o número de AÇÃO do app: 13px onde cabe. Em 360px, a 13px, ela saía
+   cortada — e foi exatamente esse corte que o recheio menor acima veio resolver. */
+@media (min-width: 420px) {
+  .cmp-tabela {
+    font-size: var(--fs-13);
   }
 }
 .cmp-tabela th:first-child,

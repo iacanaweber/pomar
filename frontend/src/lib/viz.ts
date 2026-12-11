@@ -41,8 +41,10 @@ export function byClassOrder(a: string, b: string): number {
  *  `color-mix` com `var(--card)` é o que faz a rampa acompanhar o tema sozinha. */
 export function step(hue: string, index: number, count: number): string {
   if (count <= 1) return hue;
-  const mix = 100 - Math.round((index / (count - 1)) * 42); // 100% → 58%
-  return `color-mix(in oklab, ${hue} ${mix}%, var(--card))`;
+  // A amplitude mora no CSS (`--ramp-span`): 42% no claro (100% → 58%), menos no escuro,
+  // onde clarear em direção ao card É escurecer, e os degraus menores sumiam no trilho.
+  const t = (index / (count - 1)).toFixed(3);
+  return `color-mix(in oklab, ${hue} calc(100% - var(--ramp-span, 42%) * ${t}), var(--card))`;
 }
 
 /** Cor para lista categórica de tamanho ARBITRÁRIO (rosca por ativo, por setor, por

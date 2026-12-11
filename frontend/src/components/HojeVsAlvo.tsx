@@ -10,6 +10,7 @@ import { ALLOCATION_CLASSES, byWeightDesc, CLASS_LABEL, RENDA_FIXA } from "../li
 import { money, pct, pctPts, signedPp } from "../lib/format";
 import type { ContributionPace } from "../types";
 import { classHue, step } from "../lib/viz";
+import { Icon } from "./Icon";
 
 /** "Onde estou" contra "onde eu quis estar", em duas barras e uma tabela.
  *
@@ -236,26 +237,37 @@ function ParaOAlvo({
               <> (≈ {emMeses(prazoRecente)} no ritmo recente)</>
             )}
             , a preço constante.
-            {/* Sem isto o valor e o prazo não fecham na conta de quem lê: 21 mil a 6 mil
-                por mês dá 4 meses, e a frase dizia 8. */}
-            {prazo.floorSetsPace && valorEmMeses != null && valorEmMeses < prazo.months && (
-              <>
-                {" "}
-                O valor em si entra em ≈ {emMeses(valorEmMeses)}; o resto do prazo é o piso da
-                reserva, que recebe só até {teto} de cada aporte.
-              </>
-            )}
           </>
         ) : (
           <>, a preço constante.</>
         )}
       </p>
-      <p className="muted fine-print flush">
-        {quemDitaOValor}
-        {quemDitaOPrazo}
-        {alvo.excluded > 0 &&
-          ` Conta só o capital que segue o alvo; ${money(alvo.excluded)} fora dele fica de lado.`}
-      </p>
+      {/* A primeira linha (valor e prazo) fica à vista; o porquê vai para um toque. Eram
+          ~10 linhas na primeira tela do celular, e o prazo se perdia no meio da prosa.
+          Escolha do usuário na revisão de 2026-12. */}
+      <details className="por-que">
+        <summary>
+          <Icon name="chevron" size={14} /> Por que esse prazo
+        </summary>
+        {/* Sem isto o valor e o prazo não fecham na conta de quem lê: 21 mil a 6 mil
+            por mês dá 4 meses, e a frase dizia 8. */}
+        {prazo.months != null &&
+          pace != null &&
+          prazo.floorSetsPace &&
+          valorEmMeses != null &&
+          valorEmMeses < prazo.months && (
+            <p className="flush">
+              O valor em si entra em ≈ {emMeses(valorEmMeses)}; o resto do prazo é o piso da
+              reserva, que recebe só até {teto} de cada aporte.
+            </p>
+          )}
+        <p className="muted fine-print flush">
+          {quemDitaOValor}
+          {quemDitaOPrazo}
+          {alvo.excluded > 0 &&
+            ` Conta só o capital que segue o alvo; ${money(alvo.excluded)} fora dele fica de lado.`}
+        </p>
+      </details>
       {ritmo && pace == null && (
         <p className="muted fine-print flush">
           Sem ritmo de aporte medido: não dá para estimar o prazo.

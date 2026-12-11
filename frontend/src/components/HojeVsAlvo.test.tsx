@@ -97,7 +97,8 @@ describe("Para chegar ao alvo: o piso e o teto por aporte", () => {
         paraOAlvo={{ ritmo, floorDeficit: 1000, floorShare: 0.15 }}
       />,
     );
-    expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent(
+    // o porquê do prazo mora no "Por que esse prazo" (recolhido, mas no documento)
+    expect(screen.getByText(/O valor em si entra/)).toHaveTextContent(
       "recebe só até 15% de cada aporte",
     );
     // e a letra miúda não repete o que a frase de cima já explicou
@@ -106,9 +107,10 @@ describe("Para chegar ao alvo: o piso e o teto por aporte", () => {
     // 15% de 500 = 75/mês: 1000 de piso em 14 meses, contra 4 do total
     expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent("≈ 14 meses");
     // e a frase diz por que o valor (2000 a 500/mês = 4 meses) e o prazo não fecham
-    expect(screen.getByText(/Para chegar ao alvo/)).toHaveTextContent(
+    expect(screen.getByText(/O valor em si entra/)).toHaveTextContent(
       "O valor em si entra em ≈ 4 meses",
     );
+    expect(screen.getByText("Por que esse prazo")).toBeInTheDocument();
 
     rerender(
       <HojeVsAlvo

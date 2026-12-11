@@ -11,6 +11,12 @@ const RISK_CLASS: Record<string, string> = {
   amarelo: "risk-amarelo",
   vermelho: "risk-vermelho",
 };
+/** Mesmo vocabulário do selo do /ativo: o que os dados mostram, nunca uma nota. */
+const RISK_LABEL: Record<string, string> = {
+  verde: "sem alertas",
+  amarelo: "atenção",
+  vermelho: "risco alto",
+};
 
 /** Barra da cesta: onde o ativo está hoje, onde fica depois da compra e onde é o alvo.
  *  Uma linha só responde "por que este valor?" sem abrir nada. */
@@ -58,7 +64,12 @@ function AssetCard({
   // ele não dirige compra nenhuma, e liderar o card com ele era a interface contando uma
   // estratégia que não é mais a do usuário. O que dirige a compra é o peso na cesta,
   // logo abaixo, na BasketBar.
-  const discounted = temMetricasDeAcao(asset.asset_class) && asset.bazin_below_ceiling === true;
+  //
+  // O fundo verde de desconto fica só em cartão COM compra: na seção "No alvo" o cartão
+  // mais chamativo era um FII acima do alvo, sem nada a fazer (escolha do usuário na
+  // revisão de 2026-12). A frase do desconto, nos motivos, continua.
+  const legado = temMetricasDeAcao(asset.asset_class);
+  const discounted = legado && asset.bazin_below_ceiling === true && !!asset.suggested;
   return (
     <li className={`card ${discounted ? "card-discount" : ""} ${feito ? "card-feito" : ""}`}>
       <div className="card-head card-head-static">
@@ -76,9 +87,13 @@ function AssetCard({
               {asset.suggested.price ? money(asset.suggested.price) : "—"}
             </span>
           </span>
-        ) : (
-          <span className={`card-risk ${riskClass}`} aria-label={`risco ${asset.risk_level}`} />
-        )}
+        ) : legado ? (
+          // O risco vem dos fundamentos de ação e FII: num ETF ele não diz nada e saiu (escolha
+          // do usuário). Aqui ganha texto e a forma do semáforo — era uma bolinha só de cor.
+          <span className={`ceiling-chip ${riskClass}`}>
+            {RISK_LABEL[asset.risk_level ?? "verde"] ?? asset.risk_level}
+          </span>
+        ) : null}
       </div>
 
       <BasketBar asset={asset} />
@@ -137,9 +152,16 @@ export function RankedList({ plan }: { plan: PlanResponse }) {
     <div className="ranked">
       {buys.length > 0 && (
         <>
+          {/* Valores em Plex (`.num`): o título é Fraunces, e os dígitos dela são
+              proporcionais. */}
           <h2>
-            Compras sugeridas para {money(plan.aporte)}
-            {unallocated > 0 && <span className="muted"> · sobra {money(unallocated)}</span>}
+            Compras sugeridas para <span className="num">{money(plan.aporte)}</span>
+            {unallocated > 0 && (
+              <span className="muted">
+                {" "}
+                · sobra <span className="num">{money(unallocated)}</span>
+              </span>
+            )}
           </h2>
           {/* Cumprido, se cala: com tudo marcado a frase para de contar e confirma —
               mesmo idioma de `.reserve-goal.goal-met`. */}
