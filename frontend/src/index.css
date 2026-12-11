@@ -1202,6 +1202,8 @@ details[open] > summary .icon-chevron {
 }
 .footer-exit {
   min-height: 44px;
+  min-width: 44px;
+  padding-inline: var(--sp-8);
   font-size: var(--fs-14);
   color: var(--muted);
 }
@@ -3223,6 +3225,10 @@ details[open] > summary .icon-chevron {
   align-items: center;
   flex-wrap: wrap;
   gap: 6px 12px;
+}
+/* "1" e "5" anos tinham 34px de largura. */
+.proj-rate .seg-btn {
+  min-width: 44px;
 }
 /* A faixa entre 2% e 5%: o leque do que é plausível, recessivo. */
 .proj-band {
