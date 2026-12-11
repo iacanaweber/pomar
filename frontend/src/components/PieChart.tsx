@@ -28,11 +28,14 @@ export function PieChart({
   active,
   onActive,
   ariaLabel,
+  totalLabel = "Total",
 }: {
   slices: Slice[];
   active: number | null;
   onActive: (i: number | null) => void;
   ariaLabel?: string;
+  /** O nome do que o centro soma: "Total" escondia que a base muda com a visão. */
+  totalLabel?: string;
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const sel = active ?? hover;
@@ -88,7 +91,7 @@ export function PieChart({
           })
         )}
         <text x={cx} y={cy - 8} textAnchor="middle" className="pie-center-label">
-          {cur ? cur.label : "Total"}
+          {cur ? cur.label : totalLabel}
         </text>
         <text x={cx} y={cy + 14} textAnchor="middle" className="pie-center-value">
           {cur ? money(cur.value) : money(total)}

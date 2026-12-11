@@ -315,6 +315,27 @@ html,
 body {
   margin: 0;
 }
+/* Controle de formulário NÃO herda a família do body: sem isto, botões, o campo do aporte
+   e os selects saíam na sans do navegador (Arial no Chromium), ao lado de rótulos em Plex.
+   Só a família — o tamanho de cada controle continua declarado onde ele é estilizado. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+/* O foco por teclado não pode parar ATRÁS da barra fixa: no celular ela cobre o rodapé da
+   tela, e no desktop as abas grudam no topo. O navegador rola o alvo para fora dela. */
+@media (max-width: 639px) {
+  html {
+    scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 640px) {
+  html {
+    scroll-padding-top: 56px;
+  }
+}
 
 /* Foco visível global (a11y por teclado). */
 :focus-visible {
@@ -652,7 +673,11 @@ select {
 .tip-trigger {
   background: none;
   border: 0;
-  padding: 0;
+  /* 44px de alvo sem mexer no layout: o padding cresce para os lados e a margem negativa
+     devolve o espaço. O ⓘ mora dentro do recheio de cartão e lista (≥14px), então a área
+     extra nunca passa da borda da tela — conferido em 360px nas telas todas. */
+  padding: 0 13px;
+  margin: 0 -13px 0 -9px;
   cursor: help;
   color: inherit;
   font: inherit;
@@ -667,12 +692,13 @@ select {
   display: inline-block;
   vertical-align: -0.18em;
 }
+/* A caixa vai para o <body> (portal) com posição FIXA calculada a partir do gatilho: dentro
+   do cartão, o `overflow: hidden` dele a decepava; fora dele, ela estourava a página e
+   criava rolagem lateral. `left`/`top` vêm do componente, já presos à tela. */
 .tip-box {
-  position: absolute;
-  z-index: 20;
-  left: 0;
-  top: 130%;
-  width: min(280px, 80vw);
+  position: fixed;
+  z-index: 40;
+  width: min(280px, calc(100vw - 16px));
   background: var(--tip-bg);
   color: #fff;
   border-radius: var(--radius-sm);
@@ -796,7 +822,8 @@ select {
     bottom: auto;
     max-width: var(--page-max);
     margin: 0 auto;
-    padding: 0 16px;
+    /* Celular deitado com recorte também passa dos 640px: a safe area continua valendo. */
+    padding: 0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));
     background: var(--bg);
     box-shadow: none; /* taste-skill-ignore: anula a sombra da barra fixa do celular */
   }
@@ -834,6 +861,11 @@ select {
   padding: 16px;
   margin-bottom: 14px;
 }
+/* As notas do cartão do topo (subtotais, CDI de referência) iam a 16px, maiores que os
+   dados de 14px dos cartões abaixo: o menos importante saltava mais. */
+.pf-summary > .muted {
+  font-size: var(--fs-14);
+}
 .pf-total {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-hero);
@@ -870,9 +902,28 @@ select {
   color: var(--muted);
   cursor: pointer;
 }
+/* Estado selecionado é FUNDO (--chip-bg), como na aba: o --card sobre o --track dava
+   1,13:1 e quem carregava o estado era só a cor do texto. */
 .seg-on {
-  background: var(--card);
+  background: var(--chip-bg);
   color: var(--green);
+  font-weight: 700;
+}
+
+/* Seletor de visão da Carteira: seis botões não cabem numa faixa de 360px, e a rolagem
+   horizontal escondia "Por ativo", "Por classe" e "Por geografia" sem pista nenhuma.
+   No celular vira uma grade 3×2 — tudo à vista. */
+@media (max-width: 639px) {
+  .pf-seg {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  .pf-seg .seg-btn {
+    padding: 9px 4px;
+    white-space: normal;
+    line-height: 1.2;
+  }
 }
 
 /* Pie + legend */
@@ -912,11 +963,20 @@ select {
   flex-direction: column;
   gap: 2px;
 }
+/* É um <button>: sem o reset, vinha com o fundo cinza, a borda chanfrada e a largura do
+   navegador (no escuro, o "· N%" apagado caía a 2,3:1 sobre o cinza do UA). */
 .legend-item {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  min-height: 44px;
   padding: 7px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: var(--fs-14);
@@ -1734,6 +1794,10 @@ select {
 .pf-perf-down {
   color: var(--danger);
 }
+/* No escuro o --danger sobre a superfície suave dava 4,19:1; a tinta de erro passa do AA. */
+[data-theme="dark"] .pf-perf-down {
+  color: var(--err-ink);
+}
 
 /* Piso da reserva na própria página */
 /* ===== Piso da reserva =====
@@ -2474,13 +2538,18 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
+/* As linhas dividem as MESMAS colunas (subgrid): cada `.cmp-row` era um grid próprio, a
+   coluna dos números media o seu conteúdo, o trilho encolhia ou crescia, e o zero do eixo
+   divergente caía num x diferente em cada linha — barras iguais com tamanhos diferentes,
+   no gráfico que existe para comparar desvios. */
 .cmp-rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  column-gap: 8px;
+  row-gap: 6px;
 }
 /* No celular a linha tem QUATRO conteúdos e só três colunas cabem. Sem área nomeada, o
    quarto (o valor em R$) era auto-posicionado numa segunda linha implícita na COLUNA 1,
@@ -2489,7 +2558,8 @@ select {
    Com as áreas, ele desce alinhado à direita sob os p.p., que é onde se compara. */
 .cmp-row {
   display: grid;
-  grid-template-columns: 74px 1fr auto;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
   grid-template-areas:
     "ticker axis nums"
@@ -2565,20 +2635,25 @@ select {
   font-size: var(--fs-13);
   white-space: nowrap;
 }
+/* O eixo do app: QUENTE = agir (falta, plante aqui), FRIO = ler (sobra, no alvo) — as
+   mesmas cores da tabela Hoje × Alvo no topo da tela. */
 .cmp-brl-buy {
-  color: var(--green);
+  color: var(--seiva);
   font-weight: 600;
 }
 .cmp-brl-over {
-  color: var(--muted);
+  color: var(--sereno);
 }
 .cmp-tag {
   font-size: var(--fs-12);
 }
 
 @media (min-width: 640px) {
+  .cmp-rows {
+    grid-template-columns: 96px minmax(0, 1fr) auto auto;
+    column-gap: 12px;
+  }
   .cmp-row {
-    grid-template-columns: 96px 1fr auto auto;
     gap: 12px;
     grid-template-areas: "ticker axis nums brl";
   }
@@ -3022,7 +3097,14 @@ select {
 .plan-diag .pace-card,
 .pf-target-diag .pace-card {
   margin-top: var(--sp-16);
-  margin-bottom: 0;
+}
+/* Só na coluna do desktop o ritmo pode encostar no fim: empilhado no celular, o cartão
+   seguinte (o formulário do aporte, o "Editar carteira alvo") colava nele sem vão. */
+@media (min-width: 1024px) {
+  .plan-diag .pace-card,
+  .pf-target-diag .pace-card {
+    margin-bottom: 0;
+  }
 }
 .pace-valor {
   font-size: var(--fs-20);
@@ -3182,6 +3264,8 @@ select {
 .perf-note {
   font-size: var(--fs-13);
   margin: 0;
+  /* No desktop a nota corria ~175 caracteres por linha. */
+  max-width: 70ch;
 }
 .perf-empty {
   padding: 16px;

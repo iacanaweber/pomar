@@ -46,6 +46,9 @@ function DeviationRow({ row, scale }: { row: ComparisonRow; scale: number }) {
               : `sobram ${money(Math.abs(row.deltaBrl ?? 0))}`}
         </span>
         {row.state === "NEW" && <span className="muted cmp-tag">ainda não comprado</span>}
+        {(row.grouped?.length ?? 0) > 0 && (
+          <span className="muted cmp-tag">inclui {row.grouped!.join(", ")}</span>
+        )}
       </span>
     </li>
   );
@@ -201,7 +204,10 @@ export function PortfolioVsTarget({ comparison }: { comparison: Comparison }) {
       <OffTargetSection comparison={comparison} />
 
       <section className="card cmp-list">
-        <h3>Desvio por classe</h3>
+        <div className="cmp-list-head">
+          <h3>Desvio por classe</h3>
+          <span className="muted cmp-scale">falta comprar ← │ → acima do alvo</span>
+        </div>
         <ul className="cmp-rows">
           {byWeightDesc(byClass, (b) => Math.abs(b.deltaPp))
             .filter((b) => b.targetPct > 0 || b.currentPct > 0)
@@ -219,9 +225,12 @@ export function PortfolioVsTarget({ comparison }: { comparison: Comparison }) {
                   />
                 </span>
                 <span className="cmp-nums">
-                  <span className="cmp-delta">{signedPp(-b.deltaPp, 2)}</span>
+                  {/* 1 casa, como a tabela Hoje × Alvo no topo da mesma tela: o mesmo número
+                      com outra precisão parecia outra conta. A lista por ativo segue com 2,
+                      porque ali vizinhos diferem por menos de 0,1 p.p. */}
+                  <span className="cmp-delta">{signedPp(-b.deltaPp, 1)}</span>
                   <span className="muted cmp-detail">
-                    {pctPts(b.currentPct, 2)} → {pctPts(b.targetPct, 2)}
+                    {pctPts(b.currentPct, 1)} → {pctPts(b.targetPct, 1)}
                   </span>
                 </span>
                 <span className="cmp-brl">
@@ -237,8 +246,15 @@ export function PortfolioVsTarget({ comparison }: { comparison: Comparison }) {
             ))}
         </ul>
         <p className="muted cmp-note">
-          Percentuais sobre {money(alignedValue)} (o capital alinhado); valores em R$ sobre{" "}
-          {money(targetBase)}
+          {/* Bases iguais (sem legado na base, ou sem legado): uma frase, um número. */}
+          {Math.abs(alignedValue - targetBase) < 0.005 ? (
+            <>Percentuais e valores em R$ sobre {money(targetBase)}</>
+          ) : (
+            <>
+              Percentuais sobre {money(alignedValue)} (o capital alinhado); valores em R$ sobre{" "}
+              {money(targetBase)}
+            </>
+          )}
           {legacyValue > 0 &&
             (legacyInTotal
               ? ", que inclui o que está fora do alvo; por isso a carteira segue subalocada até a venda."

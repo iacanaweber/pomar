@@ -26,6 +26,13 @@ export function useTheme(): { theme: Theme; toggle: () => void } {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    // As duas <meta name="theme-color"> do index.html seguem o SISTEMA (atributo media).
+    // Com o tema invertido pelo botão, a barra de status do app instalado ficava da cor do
+    // outro tema: as duas passam a dizer a cor do tema escolhido.
+    const cor = theme === "dark" ? "#0d110c" : "#17462a";
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((m) => m.setAttribute("content", cor));
   }, [theme]);
 
   const toggle = useCallback(() => {

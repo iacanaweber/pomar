@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import {
   useExposure,
@@ -14,7 +15,7 @@ import { PieChart, type Slice } from "../components/PieChart";
 import { AssetLink } from "../components/AssetLink";
 import { Tooltip } from "../components/Tooltip";
 import { money, pct, signedPp } from "../lib/format";
-import { categoricalHue } from "../lib/viz";
+import { categoricalHue, classHue, step } from "../lib/viz";
 import { PortfolioVsTarget } from "../components/PortfolioVsTarget";
 import { HojeVsAlvo } from "../components/HojeVsAlvo";
 import { PaceCard } from "../components/PaceCard";
@@ -29,13 +30,16 @@ import { sumOrigins } from "../lib/pension";
 
 type GroupBy = "target" | "rendimento" | "projecao" | "asset" | "class" | "geography";
 
-const GROUPS: { key: GroupBy; label: string }[] = [
-  { key: "target", label: "Atual × alvo" },
-  { key: "rendimento", label: "Rendimento" },
-  { key: "projecao", label: "Projeção" },
-  { key: "asset", label: "Por ativo" },
-  { key: "class", label: "Por classe" },
-  { key: "geography", label: "Por geografia" },
+/** `param` é o valor de `?ver=` na URL (a primeira visão não tem): a sub-aba sobrevive ao
+ *  "voltar" de um ativo e vira endereço. `leitura` é o nome para o leitor de tela, que
+ *  antes ouvia "Distribuição da carteira por Por ativo". */
+const GROUPS: { key: GroupBy; label: string; param: string; leitura: string }[] = [
+  { key: "target", label: "Atual × alvo", param: "", leitura: "atual contra alvo" },
+  { key: "rendimento", label: "Rendimento", param: "rendimento", leitura: "rendimento" },
+  { key: "projecao", label: "Projeção", param: "projecao", leitura: "projeção" },
+  { key: "asset", label: "Por ativo", param: "ativo", leitura: "ativo" },
+  { key: "class", label: "Por classe", param: "classe", leitura: "classe" },
+  { key: "geography", label: "Por geografia", param: "geografia", leitura: "geografia" },
 ];
 
 /** Dimensões cuja composição vem do backend: elas incluem a renda fixa marcada, e a
@@ -52,6 +56,8 @@ interface Member {
 }
 interface Group {
   label: string;
+  /** Código da fatia: a classe em "por classe", o ticker em "por ativo". */
+  code?: string;
   value: number;
   /** Só as dimensões vindas do backend (classe, geografia) têm composição e painel de
    *  detalhe. Em "por ativo" o grupo É o ativo — não há o que abrir. */
@@ -71,7 +77,7 @@ function aggregate(positions: Position[]): Group[] {
   for (const p of positions) {
     const g = map.get(p.ticker);
     if (g) g.value += p.value;
-    else map.set(p.ticker, { label: p.ticker, value: p.value });
+    else map.set(p.ticker, { label: p.ticker, code: p.ticker, value: p.value });
   }
 
   const items = Array.from(map.values()).sort((a, b) => b.value - a.value);
@@ -101,8 +107,15 @@ export function PortfolioPage() {
   // Pela preferência, e não por `comPrevidencia`: esperar o resumo da previdência faria o
   // Rendimento buscar duas vezes. Sem previdência o backend devolve a curva de sempre.
   const performance = usePerformance(perfWindow, !!preferences.data?.pension_in_portfolio);
-  // abre na comparação: "como estou em relação ao que planejei" é a pergunta da aba
-  const [by, setBy] = useState<GroupBy>("target");
+  // Abre na comparação: "como estou em relação ao que planejei" é a pergunta da aba.
+  // A sub-aba mora na URL (`?ver=`), com `replace`: trocar de visão não empilha histórico,
+  // mas abrir um ativo e voltar devolve a visão de onde se saiu.
+  const [params, setParams] = useSearchParams();
+  const by: GroupBy = GROUPS.find((g) => g.param && g.param === params.get("ver"))?.key ?? "target";
+  const setBy = (key: GroupBy) => {
+    const param = GROUPS.find((g) => g.key === key)?.param ?? "";
+    setParams(param ? { ver: param } : {}, { replace: true });
+  };
   const [active, setActive] = useState<number | null>(null);
 
   // `?? []` cria um array novo a cada render e desestabiliza os useMemo abaixo.
@@ -113,6 +126,7 @@ export function PortfolioPage() {
     const dim = (exposure.data?.dimensions ?? []).find((d) => d.dimension === by);
     return (dim?.items ?? []).map((i) => ({
       label: i.name,
+      code: i.code,
       value: i.value,
       targetPct: i.target_pct,
       deviationPp: i.deviation_pp,
@@ -148,15 +162,35 @@ export function PortfolioPage() {
     [positions, pf?.total_value, preferences.data, rendaFixaContas],
   );
 
-  const slices: Slice[] = useMemo(
-    () =>
-      groups.map((g, i) => ({
-        label: g.label,
-        value: g.value,
-        color: categoricalHue(i),
-      })),
-    [groups],
-  );
+  // A cor segue a ENTIDADE, nunca a posição (`lib/viz.ts`): por classe, a matiz da classe;
+  // por ativo, a matiz da classe dele na cesta, clareando do maior para o menor dentro da
+  // classe — a mesma rampa da barra do Alvo. Só a geografia, que não tem classe para
+  // seguir, fica com a paleta categórica.
+  const slices: Slice[] = useMemo(() => {
+    if (by === "class") {
+      return groups.map((g) => ({ label: g.label, value: g.value, color: classHue(g.code ?? "") }));
+    }
+    if (by === "asset") {
+      const clsDe = new Map<string, string>();
+      for (const p of positions) clsDe.set(p.ticker.toUpperCase(), p.asset_class);
+      for (const r of [...comparison.rows, ...comparison.legacy]) {
+        clsDe.set(r.ticker, r.cls);
+        // O legado agrupado (`also`) conta na cesta do ticker de compra: mesma classe.
+        for (const g of r.grouped ?? []) clsDe.set(g, r.cls);
+      }
+      const cls = groups.map((g) => (g.code ? (clsDe.get(g.code.toUpperCase()) ?? "") : ""));
+      return groups.map((g, i) => {
+        const doMesmo = cls.filter((c) => c === cls[i]);
+        const posicao = cls.slice(0, i).filter((c) => c === cls[i]).length;
+        return {
+          label: g.label,
+          value: g.value,
+          color: cls[i] ? step(classHue(cls[i]), posicao, doMesmo.length) : "var(--muted)",
+        };
+      });
+    }
+    return groups.map((g, i) => ({ label: g.label, value: g.value, color: categoricalHue(i) }));
+  }, [groups, by, positions, comparison]);
 
   // O denominador da rosca é a soma do que ela DESENHA, e a legenda usa o mesmo.
   // Antes a legenda dividia por `total` (patrimônio, com renda fixa) enquanto a rosca
@@ -198,8 +232,11 @@ export function PortfolioPage() {
   ].filter(Boolean) as string[];
 
   const ariaLabel = `Distribuição da carteira por ${
-    GROUPS.find((g) => g.key === by)?.label ?? by
+    GROUPS.find((g) => g.key === by)?.leitura ?? by
   }: ${slices.map((s) => `${s.label} ${pct(s.value / slicesTotal)}`).join(", ")}`;
+  // A rosca por ativo soma só a renda variável; por classe e geografia, o patrimônio.
+  // Com o mesmo "Total" no centro, o mesmo ativo parecia pesar duas coisas diferentes.
+  const baseDaRosca = by === "asset" ? "Renda variável" : "Patrimônio";
 
   return (
     <main className="page">
@@ -242,7 +279,7 @@ export function PortfolioPage() {
       {/* `aria-pressed`, e não o contrato de abas: `role="tablist"` exige tabpanel,
           aria-controls e navegação por setas, e nada disso existia — meio contrato é
           pior que nenhum, porque promete ao leitor de tela um comportamento ausente. */}
-      <div className="seg" aria-label="Como agrupar a carteira">
+      <div className="seg pf-seg" aria-label="Como agrupar a carteira">
         {GROUPS.map((g) => (
           <button
             key={g.key}
@@ -315,7 +352,13 @@ export function PortfolioPage() {
       {by !== "target" && by !== "rendimento" && by !== "projecao" && (
         <div className="pf-chart">
           <div className="pf-chart-pie">
-            <PieChart slices={slices} active={active} onActive={setActive} ariaLabel={ariaLabel} />
+            <PieChart
+              slices={slices}
+              active={active}
+              onActive={setActive}
+              ariaLabel={ariaLabel}
+              totalLabel={baseDaRosca}
+            />
           </div>
           {/* Um <button> de verdade dentro do <li>: Enter e Espaço vêm de graça, o papel
             é anunciado certo, e some o par role="list"/role="listitem" redundante. */}
@@ -358,7 +401,7 @@ export function PortfolioPage() {
 
       {by === "asset" && (
         <div className="pf-drill">
-          <h3>Por ativo · valor e retorno</h3>
+          <h3>Por ativo · valor, % do patrimônio e retorno</h3>
           <ul className="pf-drill-list">
             {[...positions]
               .sort((a, b) => b.value - a.value)

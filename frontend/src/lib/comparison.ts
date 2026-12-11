@@ -61,6 +61,9 @@ export interface ComparisonRow {
   deltaPp: number | null;
   deltaBrl: number | null;
   status: TargetStatus | null;
+  /** Tickers de legado agrupados nesta linha (o `also` da cesta) e que existem na
+   *  carteira: o valor deles está somado aqui, e a tela precisa dizer isso. */
+  grouped?: string[];
 }
 
 export interface ComparisonClassRow {
@@ -158,9 +161,11 @@ export function buildComparison(
   for (const p of rvPositions) currentByTicker.set(p.ticker.toUpperCase(), p);
 
   // Fold legacy (also) tickers' value into their buy ticker for comparison purposes
+  const groupedInto = new Map<string, string[]>(); // buy ticker → legados somados nele
   for (const [legTicker, buyTicker] of alsoOf) {
     const legPos = currentByTicker.get(legTicker);
     if (!legPos) continue;
+    groupedInto.set(buyTicker, [...(groupedInto.get(buyTicker) ?? []), legTicker]);
     const buyPos = currentByTicker.get(buyTicker);
     if (buyPos) {
       currentByTicker.set(buyTicker, { ...buyPos, value: buyPos.value + legPos.value });
@@ -194,6 +199,7 @@ export function buildComparison(
     const targetPct = target?.pct ?? 0;
     const base = {
       ticker,
+      ...(groupedInto.has(ticker) ? { grouped: groupedInto.get(ticker) } : {}),
       cls: target?.cls ?? position?.asset_class ?? "UNKNOWN",
       currentValue,
       currentPct: share(currentValue, alignedValue),

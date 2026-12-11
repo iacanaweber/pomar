@@ -28,11 +28,13 @@ export function PensionToggle({
         />
         <span>
           <span className="class-chip-name">Incluir a previdência ({money(value)})</span>
-          {!onTarget && (
-            <span className="class-chip-meta">
-              No total, no Rendimento e na Projeção. Fora do Alvo e do Plantar.
-            </span>
-          )}
+          {/* Sempre presente, com o texto variando: some-e-aparece por sub-aba fazia o
+              seletor logo abaixo descer 20px depois do toque. */}
+          <span className="class-chip-meta">
+            {onTarget
+              ? "No total, no Rendimento e na Projeção. O Atual × alvo segue sem ela."
+              : "No total, no Rendimento e na Projeção. Fora do Alvo e do Plantar."}
+          </span>
         </span>
       </label>
       <MutationError error={save.error} acao="salvar a preferência" />

@@ -1,5 +1,5 @@
-import { Suspense, lazy } from "react";
-import { Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { Suspense, lazy, useEffect } from "react";
+import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { ApiError } from "./api/client";
 import { useAuthStatus, useLogout } from "./api/queries";
 import { GlossaryProvider } from "./app/GlossaryProvider";
@@ -43,8 +43,22 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: "/previdencia", label: "Previdência", icon: "tree" },
 ];
 
+/** O nome da tela na aba do navegador, no histórico e no alternador de apps: com "Pomar"
+ *  em todas, nada distinguia uma da outra. */
+function tituloDaRota(pathname: string): string | null {
+  const ativo = pathname.match(/^\/ativo\/([^/]+)/);
+  if (ativo) return decodeURIComponent(ativo[1]).toUpperCase();
+  if (pathname.startsWith("/watchlist")) return "Observando";
+  return TABS.find((t) => pathname.startsWith(t.to))?.label ?? null;
+}
+
 function AppShell() {
   const logout = useLogout();
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const tela = tituloDaRota(pathname);
+    document.title = tela ? `${tela} · Pomar` : "Pomar";
+  }, [pathname]);
   return (
     <>
       {/* Primeira parada do Tab: sem ela, cada troca de tela obrigava a atravessar a marca,

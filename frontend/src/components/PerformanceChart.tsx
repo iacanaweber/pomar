@@ -122,6 +122,14 @@ export function PerformanceChart({
     return [carteira, ...escolhidas];
   }, [points, ordenadas, on]);
 
+  // Buraco numa referência ligada: o traço para e volta noutro nível, e sem uma palavra
+  // isso parecia defeito do gráfico. O servidor não avisa (`warnings` vem vazio).
+  const semanasSemReferencia = points
+    .filter((_, i) =>
+      series.some((s) => s.code !== "PORTFOLIO" && s.values.length > i && s.values[i] == null),
+    )
+    .map((p) => shortDate(p.week_end));
+
   // O limite conta só o que o servidor mandou: um código salvo que não veio nesta janela
   // (a estratégia sem metas, um índice sem série) não pode ocupar vaga.
   const ligadas = on.filter((c) => disponiveis.some((b) => b.code === c));
@@ -210,6 +218,13 @@ export function PerformanceChart({
           {w}
         </p>
       ))}
+      {semanasSemReferencia.length > 0 && (
+        <p className="muted perf-note">
+          Sem cotação de referência{" "}
+          {semanasSemReferencia.length === 1 ? "na semana de " : "nas semanas de "}
+          {semanasSemReferencia.join(", ")}: a linha para no buraco e volta depois, sem interpolar.
+        </p>
+      )}
 
       <section className="card perf">
         <h3>Sua carteira × referências</h3>
@@ -430,8 +445,8 @@ export function PerformanceChart({
 
         {data.pension_included && (
           <p className="muted perf-note">
-            Inclui a previdência. O que a empresa deposita conta como dinheiro que entrou, não
-            como rendimento.
+            Inclui a previdência. O que a empresa deposita conta como dinheiro que entrou, não como
+            rendimento.
           </p>
         )}
 

@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, useId } from "react";
+import { useState, useRef, useEffect, useId, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
 import { useGlossary } from "../hooks/useGlossary";
 import { Icon } from "./Icon";
 
@@ -13,21 +14,63 @@ import { Icon } from "./Icon";
  *
  * E a caixa (`role="tooltip"`) nunca era ligada ao gatilho: quem usa leitor de tela
  * ativava e não ouvia nada de novo. Agora ela tem id e entra por `aria-describedby`.
+ *
+ * A caixa é renderizada no <body>, com posição fixa medida do gatilho: absoluta dentro do
+ * cartão, ela era cortada pelo `overflow: hidden` dele (108 de 280px visíveis no valor da
+ * compra); fora de cartão, estourava a página e criava rolagem lateral.
  */
+
+/** Distância mínima da borda da tela, e entre o gatilho e a caixa. */
+const MARGEM = 8;
 export function Tooltip({ metricKey, children }: { metricKey: string; children: React.ReactNode }) {
   const glossary = useGlossary();
   const entry = glossary[metricKey];
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const boxRef = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const id = useId();
 
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const alvo = e.target as Node;
+      if (ref.current?.contains(alvo) || boxRef.current?.contains(alvo)) return;
+      setOpen(false);
     };
     document.addEventListener("click", onDoc);
     return () => document.removeEventListener("click", onDoc);
+  }, [open]);
+
+  // Abaixo do gatilho, presa à tela na horizontal; sem espaço embaixo, sobe para cima dele.
+  // Mede DEPOIS de montar (a altura depende do texto) e acompanha rolagem e redimensão.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const posiciona = () => {
+      const gatilho = triggerRef.current?.getBoundingClientRect();
+      const caixa = boxRef.current;
+      if (!gatilho || !caixa) return;
+      const largura = caixa.offsetWidth;
+      const altura = caixa.offsetHeight;
+      const left = Math.min(
+        Math.max(MARGEM, gatilho.left - MARGEM),
+        window.innerWidth - MARGEM - largura,
+      );
+      const embaixo = gatilho.bottom + MARGEM;
+      const top =
+        embaixo + altura > window.innerHeight - MARGEM && gatilho.top - MARGEM - altura >= MARGEM
+          ? gatilho.top - MARGEM - altura
+          : embaixo;
+      setPos({ left, top });
+    };
+    posiciona();
+    window.addEventListener("scroll", posiciona, true);
+    window.addEventListener("resize", posiciona);
+    return () => {
+      window.removeEventListener("scroll", posiciona, true);
+      window.removeEventListener("resize", posiciona);
+    };
   }, [open]);
 
   if (!entry) return <>{children}</>;
@@ -47,6 +90,7 @@ export function Tooltip({ metricKey, children }: { metricKey: string; children: 
     >
       <span className="tip-anchor">{children}</span>
       <button
+        ref={triggerRef}
         type="button"
         className="tip-trigger"
         aria-label={`O que é ${entry.label}`}
@@ -59,16 +103,27 @@ export function Tooltip({ metricKey, children }: { metricKey: string; children: 
       >
         <Icon name="info" size={14} className="icon icon-info tip-mark" />
       </button>
-      {open && (
-        <span className="tip-box" role="tooltip" id={id}>
-          <strong>{entry.label}</strong>
-          <span className="tip-def">{entry.definition}</span>
-          <span className="tip-meta">
-            <em>Como ler:</em> {entry.interpretation}
-          </span>
-          <span className="tip-src">Fonte: {entry.source}</span>
-        </span>
-      )}
+      {open &&
+        createPortal(
+          <span
+            ref={boxRef}
+            className="tip-box"
+            role="tooltip"
+            id={id}
+            // Antes da primeira medida a caixa existe, mas invisível: é ela que dá a altura.
+            style={
+              pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }
+            }
+          >
+            <strong>{entry.label}</strong>
+            <span className="tip-def">{entry.definition}</span>
+            <span className="tip-meta">
+              <em>Como ler:</em> {entry.interpretation}
+            </span>
+            <span className="tip-src">Fonte: {entry.source}</span>
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }
