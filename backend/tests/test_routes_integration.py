@@ -82,6 +82,8 @@ def test_fixed_income_account_and_yield(authed_client, _stub_cdi):
     assert upd["current_balance"] == 10_135.0
     assert abs(upd["last_yield_gain"] - 135.0) < 1e-6
     assert upd["last_yield_annual"] is not None
+    assert upd["month_yield_gain"] == 135.0 and upd["month_yield_from"] == "2025-01-02"
+    assert upd["year_yield_gain"] is None  # um mês de histórico não responde pelo ano
     assert upd["pct_of_cdi"] is not None  # CDI veio do stub
     summary = c.get("/api/fixed-income/summary").json()
     assert summary["total_balance"] == 10_135.0

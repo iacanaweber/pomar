@@ -131,6 +131,12 @@ class AccountSummary(BaseModel):
     last_yield_from: Optional[str] = None
     last_yield_to: Optional[str] = None
     last_yield_business_days: Optional[int] = None
+    # Quanto rendeu (R$) no último mês e no último ano, entre saldos lançados; a janela fecha
+    # em `history_yield_to`. Nulos enquanto o histórico não cobre o período.
+    month_yield_gain: Optional[float] = Field(None, description="Ganho do último mês (BRL).")
+    month_yield_from: Optional[str] = None
+    year_yield_gain: Optional[float] = Field(None, description="Ganho do último ano (BRL).")
+    year_yield_from: Optional[str] = None
     pct_of_cdi: Optional[float] = Field(None, description="Rendimento do histórico como fração do CDI (1.0 = 100%).")
 
 

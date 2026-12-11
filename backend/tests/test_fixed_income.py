@@ -348,3 +348,102 @@ def test_fluxo_no_dia_do_fechamento_nao_rende():
 def test_conta_sem_saldo_lancado_nao_estima():
     est = fi.estimate_balance([_ev("deposit", 1_000.0, "2026-05-06")], date(2026, 5, 17))
     assert est["estimated"] is False and est["balance"] == 1_000.0
+
+
+# --- último mês / último ano ------------------------------------------------------------
+
+
+def test_minus_months_cai_no_ultimo_dia_do_mes_curto():
+    assert fi._minus_months(date(2026, 3, 31), 1) == date(2026, 2, 28)
+    assert fi._minus_months(date(2028, 2, 29), 12) == date(2027, 2, 28)
+    assert fi._minus_months(date(2026, 1, 15), 1) == date(2025, 12, 15)
+    assert fi._minus_months(date(2026, 12, 10), 12) == date(2025, 12, 10)
+
+
+def test_ultimo_mes_abre_no_saldo_lancado_mais_proximo_do_corte():
+    """Corte em 10/11: o saldo de 07/11 (3 dias antes) abre a janela, não o de 14/11 (4 depois)."""
+    entries = [
+        _ev("balance", 10_000.0, "2026-10-31"),
+        _ev("balance", 10_020.0, "2026-11-07"),
+        _ev("balance", 10_040.0, "2026-11-14"),
+        _ev("balance", 10_100.0, "2026-12-10"),
+    ]
+    m = fi.gain_since(entries, 1)
+    assert m == {"gain": 80.0, "from_date": "2026-11-07", "to_date": "2026-12-10"}
+
+
+def test_ultimo_mes_nao_volta_ate_um_saldo_distante_antes_do_corte():
+    """O caso real que mudou a regra: saldos em 30/10 e 11/11, corte em 10/11. Abrir no
+    último saldo ANTES do corte dava 41 dias chamados de "último mês"."""
+    entries = [
+        _ev("balance", 10_000.0, "2026-10-30"),
+        _ev("balance", 10_040.0, "2026-11-11"),
+        _ev("balance", 10_140.0, "2026-12-10"),
+    ]
+    m = fi.gain_since(entries, 1)
+    assert m["from_date"] == "2026-11-11" and m["gain"] == 100.0
+
+
+def test_historico_que_quase_cobre_o_periodo_nao_responde_por_ele():
+    """Começar um dia depois do corte não basta, por mais perto que esteja."""
+    entries = [
+        _ev("balance", 10_000.0, "2025-12-11"),
+        _ev("balance", 11_000.0, "2026-12-10"),
+    ]
+    assert fi.gain_since(entries, 12) is None
+
+
+def test_ultimo_mes_nao_conta_aporte_como_ganho_nem_resgate_como_perda():
+    entries = [
+        _ev("balance", 10_000.0, "2026-11-07"),
+        _ev("deposit", 2_000.0, "2026-11-20"),
+        _ev("balance", 12_050.0, "2026-11-28"),
+        _ev("withdrawal", 3_000.0, "2026-12-02"),
+        _ev("balance", 9_080.0, "2026-12-10"),
+    ]
+    assert fi.gain_since(entries, 1)["gain"] == 80.0
+
+
+def test_historico_mais_curto_que_o_periodo_nao_tem_numero():
+    entries = [
+        _ev("balance", 10_000.0, "2026-11-20"),
+        _ev("balance", 10_050.0, "2026-12-10"),
+    ]
+    assert fi.gain_since(entries, 1) is None
+    assert fi.gain_since(entries, 12) is None
+    assert fi.gain_since([], 1) is None
+
+
+def test_saldos_no_mesmo_dia_com_resgate_entre_eles_nao_somem_da_janela():
+    """O sub-período sem dia útil fica fora da taxa (`_dietz`), mas o caixa dele conta."""
+    entries = [
+        _ev("balance", 10_000.0, "2026-11-07"),
+        _ev("balance", 10_060.0, "2026-12-01"),
+        _ev("withdrawal", 1_000.0, "2026-12-01"),
+        _ev("balance", 9_065.0, "2026-12-01"),
+        _ev("balance", 9_080.0, "2026-12-10"),
+    ]
+    assert fi.gain_since(entries, 1)["gain"] == 80.0
+
+
+def test_conta_aberta_por_aporte_antes_do_corte_abre_no_capital_zero():
+    """03/11 e 17/11 estão a 7 dias do corte (10/11): no empate, abre no mais antigo."""
+    entries = [
+        _ev("deposit", 10_000.0, "2026-11-03"),
+        _ev("balance", 10_030.0, "2026-11-17"),
+        _ev("balance", 10_090.0, "2026-12-10"),
+    ]
+    m = fi.gain_since(entries, 1)
+    assert m["gain"] == 90.0 and m["from_date"] == "2026-11-03"
+
+
+def test_janela_que_cobre_o_historico_inteiro_bate_com_o_ganho_acumulado():
+    entries = [
+        _ev("deposit", 5_000.0, "2025-11-03"),
+        _ev("balance", 5_040.0, "2025-12-01"),
+        _ev("deposit", 1_000.0, "2026-03-02"),
+        _ev("balance", 6_300.0, "2026-06-01"),
+        _ev("withdrawal", 500.0, "2026-09-01"),
+        _ev("balance", 5_990.0, "2026-11-05"),
+    ]
+    assert fi.gain_since(entries, 12)["gain"] == fi.history_yield(entries)["gain"] == 490.0

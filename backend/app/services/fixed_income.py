@@ -14,6 +14,7 @@ Tudo aqui é função pura sobre listas de dicts — sem I/O. A orquestração (
 """
 from __future__ import annotations
 
+import calendar
 from datetime import date, datetime, timedelta
 from typing import Dict, List, Optional
 
@@ -232,6 +233,49 @@ def history_yield(entries: List[Dict], holidays: frozenset[date] = B3_HOLIDAYS) 
         "business_days": total_bd,
         "from_date": segs[0]["d1"].isoformat(),
         "to_date": segs[-1]["d2"].isoformat(),
+    }
+
+
+def _minus_months(d: date, months: int) -> date:
+    """O mesmo dia `months` meses antes; dia que não existe no mês de destino cai no último
+    dele (31/03 → 28/02, 29/02/2028 − 12 meses → 28/02/2027)."""
+    y, m = divmod(d.year * 12 + d.month - 1 - months, 12)
+    m += 1
+    return date(y, m, min(d.day, calendar.monthrange(y, m)[1]))
+
+
+def gain_since(entries: List[Dict], months: int) -> Optional[Dict]:
+    """Quanto a conta rendeu em R$ nos últimos `months` meses até o último saldo lançado.
+
+    As duas pontas são pontos observados: fecha no último saldo e abre no ponto lançado MAIS
+    PRÓXIMO do corte (fim − `months` meses; no empate, o mais antigo). Nada é interpolado nem
+    projetado até hoje, e por isso a janela erra o corte em até meio intervalo entre dois
+    lançamentos, para mais ou para menos — quem mostra exibe as datas. Abrir sempre ANTES do
+    corte errava só para mais: com saldos a cada duas semanas, o "último mês" cobria 43 dias.
+    É caixa, não taxa: não se anualiza (ver `last_yield`).
+
+    A conta é telescópica (saldo final de um sub-período = inicial do seguinte), então não
+    passa por `_dietz`: sub-período sem dia útil fica de fora da taxa, mas o caixa dele conta.
+
+    None quando o histórico começa depois do corte: o número repetiria o ganho acumulado. Essa
+    guarda vem antes da escolha do ponto mais próximo — senão 11 meses e meio de histórico
+    já respondiam pelo ano.
+    """
+    segs = _segments(entries)
+    if not segs:
+        return None
+    end = segs[-1]["d2"]
+    cutoff = _minus_months(end, months)
+    if segs[0]["d1"] > cutoff:
+        return None
+    k = min(range(len(segs)), key=lambda i: (abs((segs[i]["d1"] - cutoff).days), segs[i]["d1"]))
+    window = segs[k:]
+    flows = sum(a for s in window for _, a in s["flows"])
+    gain = window[-1]["end_amount"] - window[0]["start_capital"] - flows
+    return {
+        "gain": round(gain, 2),
+        "from_date": window[0]["d1"].isoformat(),
+        "to_date": end.isoformat(),
     }
 
 

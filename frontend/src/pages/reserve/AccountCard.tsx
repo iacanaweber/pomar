@@ -48,6 +48,13 @@ export function AccountCard({
     account.last_yield_from != null &&
     account.last_yield_from !== account.history_yield_from;
 
+  // Quanto rendeu em R$, entre saldos lançados, fechando no último. O backend só manda o
+  // número quando o histórico cobre o período: parcial, repetiria o ganho acumulado.
+  const recentes = [
+    { rotulo: "Último mês", ganho: account.month_yield_gain, desde: account.month_yield_from },
+    { rotulo: "Último ano", ganho: account.year_yield_gain, desde: account.year_yield_from },
+  ];
+
   // Renomear em linha, não por `window.prompt`: a caixa nativa bloqueia, não é
   // estilizável nem testável, e em standalone aparece com o nome do host no título.
   const [renomeando, setRenomeando] = useState(false);
@@ -130,6 +137,20 @@ export function AccountCard({
             <span className="muted">Ganho acumulado</span>
             <strong>{money(account.history_yield_gain)}</strong>
           </div>
+        )}
+        {recentes.map(
+          ({ rotulo, ganho, desde }) =>
+            ganho != null &&
+            desde != null &&
+            account.history_yield_to != null && (
+              <div className="reserve-metric" key={rotulo}>
+                <span className="muted">{rotulo}</span>
+                <strong>{money(ganho)}</strong>
+                <span className="reserve-metric-dates">
+                  {isoToBR(desde)} → {isoToBR(account.history_yield_to)}
+                </span>
+              </div>
+            ),
         )}
       </div>
 

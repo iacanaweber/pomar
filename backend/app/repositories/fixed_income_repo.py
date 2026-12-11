@@ -109,6 +109,8 @@ async def account_summary(db: Database, account: Dict[str, Any]) -> Dict[str, An
     entries = await list_entries(db, account["id"])
     hy = fi.history_yield(entries)
     ly = fi.last_yield(entries)
+    month = fi.gain_since(entries, 1)
+    year = fi.gain_since(entries, 12)
     return {
         "id": account["id"],
         "name": account["name"],
@@ -132,6 +134,10 @@ async def account_summary(db: Database, account: Dict[str, Any]) -> Dict[str, An
         "last_yield_from": ly["from_date"] if ly else None,
         "last_yield_to": ly["to_date"] if ly else None,
         "last_yield_business_days": ly["business_days"] if ly else None,
+        "month_yield_gain": month["gain"] if month else None,
+        "month_yield_from": month["from_date"] if month else None,
+        "year_yield_gain": year["gain"] if year else None,
+        "year_yield_from": year["from_date"] if year else None,
     }
 
 
