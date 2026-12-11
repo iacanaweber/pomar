@@ -56,10 +56,15 @@ export function ReservePage() {
 
   return (
     <main className="page">
-      <button className="link-button" onClick={() => navigate(-1)}>
-        ← voltar
-      </button>
-      <h1 className="page-title">Renda fixa</h1>
+      {/* "Voltar" só quando há de onde voltar: chegando pelo atalho do Plantar. Pela barra
+          (a Reserva é aba de topo) ou abrindo o app, ele levava a lugar imprevisível. */}
+      {contaDoAtalho != null && (
+        <button className="link-button" onClick={() => navigate(-1)}>
+          ← voltar ao Plantar
+        </button>
+      )}
+      {/* O mesmo nome da aba que trouxe até aqui. */}
+      <h1 className="page-title">Reserva</h1>
 
       {isLoading && <Skeleton blocks={["md", "md", "lg", "lg"]} />}
       {error && (

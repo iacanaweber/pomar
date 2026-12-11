@@ -189,7 +189,9 @@ export function AccountCard({
         <button className="link-button" onClick={() => setShowEntries((v) => !v)}>
           {showEntries ? "Ocultar lançamentos" : "Ver lançamentos"}
         </button>
+        {/* Destrutivo com cara de destrutivo: tinha o mesmo verde de "Lançar aporte". */}
         <ConfirmButton
+          className="link-button reserve-archive"
           rotulo="Arquivar"
           pergunta="Arquivar? Os lançamentos ficam guardados."
           disabled={archive.isPending}

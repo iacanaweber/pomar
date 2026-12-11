@@ -104,7 +104,7 @@ function AlsoEditor({
           onClick={() => setAdding(true)}
           aria-label={`Agrupar outro ticker com ${ticker}`}
         >
-          +legado
+          + agrupar legado
         </button>
       )}
     </div>
@@ -409,10 +409,13 @@ function ClassTargetsEditor({
   pct,
   onChange,
   onSaved,
+  dirty,
 }: {
   pct: Record<string, number>;
   onChange: (pct: Record<string, number>) => void;
   onSaved: () => void;
+  /** Há mudança não salva: sem ela, o botão (agora primário) fica apagado. */
+  dirty: boolean;
 }) {
   const savePrefs = useSavePreferences();
   const rows: Row[] = ALLOCATION_CLASSES.map((c) => ({ ticker: c, pct: pct[c] ?? 0 }));
@@ -426,15 +429,19 @@ function ClassTargetsEditor({
         {ALLOCATION_CLASSES.map((cls) => (
           <label className="field" key={cls}>
             <span>{CLASS_LABEL[cls]}</span>
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              max={100}
-              step={1}
-              value={pct[cls] ?? 0}
-              onChange={(e) => onChange({ ...pct, [cls]: round2(Number(e.target.value)) })}
-            />
+            {/* Com a unidade ao lado, como o editor de pesos logo abaixo. */}
+            <span className="pct-input">
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                max={100}
+                step={1}
+                value={pct[cls] ?? 0}
+                onChange={(e) => onChange({ ...pct, [cls]: round2(Number(e.target.value)) })}
+              />
+              <span aria-hidden="true">%</span>
+            </span>
           </label>
         ))}
       </div>
@@ -461,10 +468,12 @@ function ClassTargetsEditor({
           </button>
         )}
       </div>
+      {/* Botão de verdade: é a ação que muda tudo o que o Plantar calcula, e era um link
+          de texto com o mesmo peso de "Ver lançamentos". */}
       <button
         type="button"
-        className="link-button"
-        disabled={state !== "ok" || savePrefs.isPending}
+        className="primary"
+        disabled={state !== "ok" || savePrefs.isPending || !dirty}
         onClick={() =>
           savePrefs.mutate(
             { targets: Object.fromEntries(rows.map((r) => [r.ticker, r.pct / 100])) },
@@ -583,6 +592,7 @@ export function TargetPortfolioPage() {
                 pct={effectivePct}
                 onChange={setClassPct}
                 onSaved={() => onSavedClass()}
+                dirty={classPct != null}
               />
             </div>
             <div className="target-layout-main">

@@ -1,4 +1,4 @@
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import {
   useAssignments,
@@ -11,7 +11,7 @@ import { CeilingBadge } from "../components/CeilingBadge";
 import { MutationError } from "../components/MutationError";
 import { Tooltip } from "../components/Tooltip";
 import type { Fundamentals, LabelOut } from "../types";
-import { money, pct } from "../lib/format";
+import { money, monthBR, num, pct } from "../lib/format";
 import { classLabel, temMetricasDeAcao } from "../lib/classes";
 import { Icon } from "../components/Icon";
 import { Skeleton } from "../components/Skeleton";
@@ -33,8 +33,8 @@ function YocEvolution({ ticker }: { ticker: string }) {
         </Tooltip>
       </h3>
       <p className="flush-top">
-        De <strong>{pct(first.yoc ?? 0)}</strong> em {first.month} para{" "}
-        <strong>{pct(last.yoc ?? 0)}</strong> em {last.month}
+        De <strong>{pct(first.yoc ?? 0)}</strong> em {monthBR(first.month)} para{" "}
+        <strong>{pct(last.yoc ?? 0)}</strong> em {monthBR(last.month)}
         {trend > 0.001 ? ", em alta." : trend < -0.001 ? ", em queda." : ""}
       </p>
     </div>
@@ -156,6 +156,11 @@ function Fund({ label, value }: { label: string; value: string | null }) {
 export function AssetPage() {
   const { ticker = "" } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Aberto por link direto (sem histórico no app), voltar não tinha para onde ir: cai na
+  // visão "por ativo" da Carteira.
+  const voltar = () =>
+    location.key === "default" ? navigate("/carteira?ver=ativo") : navigate(-1);
   const { data, isLoading, error } = useAsset(ticker);
 
   if (isLoading)
@@ -167,7 +172,7 @@ export function AssetPage() {
   if (error || !data)
     return (
       <main className="page">
-        <button className="link-button" onClick={() => navigate(-1)}>
+        <button className="link-button" onClick={voltar}>
           ← voltar
         </button>
         <div className="banner banner-error">
@@ -189,7 +194,7 @@ export function AssetPage() {
 
   return (
     <main className="page">
-      <button className="link-button" onClick={() => navigate(-1)}>
+      <button className="link-button" onClick={voltar}>
         ← voltar
       </button>
 
@@ -197,8 +202,11 @@ export function AssetPage() {
         <div>
           <h1 className="page-title flush">{asset.ticker}</h1>
           <p className="muted flush">
-            {asset.name ?? asset.sector ?? asset.asset_class} · {asset.asset_class}
-            {asset.sector ? ` · ${asset.sector}` : ""}
+            {/* A classe pelo nome do app ("ETFs", não "ETF"), e o setor uma vez só: sem nome,
+                ele saía duas vezes ("Outros · STOCK · Outros"). */}
+            {[asset.name, classLabel(asset.asset_class ?? ""), asset.sector]
+              .filter((p, i, todos): p is string => !!p && todos.indexOf(p) === i)
+              .join(" · ")}
           </p>
         </div>
         <div className="asset-head-right">
@@ -250,8 +258,8 @@ export function AssetPage() {
           <div className="alloc">
             <h3>Fundamentos</h3>
             <div className="fund-grid">
-              <Fund label="P/L" value={f.pl != null ? f.pl.toFixed(2) : null} />
-              <Fund label="P/VP" value={f.pvp != null ? f.pvp.toFixed(2) : null} />
+              <Fund label="P/L" value={f.pl != null ? num(f.pl, 2) : null} />
+              <Fund label="P/VP" value={f.pvp != null ? num(f.pvp, 2) : null} />
               {f.dividend_yield != null && (
                 <div className="fund-item">
                   <Tooltip metricKey="net_yield">
@@ -265,8 +273,8 @@ export function AssetPage() {
                   )}
                 </div>
               )}
-              <Fund label="LPA" value={f.lpa != null ? f.lpa.toFixed(2) : null} />
-              <Fund label="VPA" value={f.vpa != null ? f.vpa.toFixed(2) : null} />
+              <Fund label="LPA" value={f.lpa != null ? num(f.lpa, 2) : null} />
+              <Fund label="VPA" value={f.vpa != null ? num(f.vpa, 2) : null} />
               <Fund label="ROE" value={f.roe != null ? pct(f.roe) : null} />
               <Fund
                 label="Margem líquida"
@@ -274,11 +282,11 @@ export function AssetPage() {
               />
               <Fund
                 label="Dív. líq./EBIT (proxy)"
-                value={f.net_debt_to_ebitda != null ? f.net_debt_to_ebitda.toFixed(2) : null}
+                value={f.net_debt_to_ebitda != null ? num(f.net_debt_to_ebitda, 2) : null}
               />
               <Fund
                 label="Liquidez corrente"
-                value={f.current_ratio != null ? f.current_ratio.toFixed(2) : null}
+                value={f.current_ratio != null ? num(f.current_ratio, 2) : null}
               />
             </div>
             <p className="muted fine-print flush-bottom">Fonte: {asset.source}</p>

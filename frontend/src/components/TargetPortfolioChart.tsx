@@ -74,7 +74,9 @@ export function TargetPortfolioChart({ classes }: { classes: ClassRow[] }) {
       <div className="tp-chart-head">
         <h2>Distribuição da carteira alvo</h2>
         <span className={`muted tp-chart-sum ${Math.abs(totalMeta - 100) > 0.5 ? "warn" : ""}`}>
-          metas somam {pctPts(totalMeta, 2)}
+          {/* "100%" redondo, como no Plantar; casas só quando a soma não é inteira. */}
+          metas somam{" "}
+          {pctPts(totalMeta, Number.isInteger(Math.round(totalMeta * 100) / 100) ? 0 : 2)}
         </span>
       </div>
 

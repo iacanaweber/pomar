@@ -664,7 +664,7 @@ select {
 }
 
 .metric-na {
-  opacity: 0.55;
+  color: var(--muted); /* era opacity: 0,55 — 3,7:1 em texto que se lê */
 }
 
 /* Tooltip */
@@ -1306,6 +1306,11 @@ details[open] > summary .icon-chevron {
   flex: 1;
   min-width: 110px;
 }
+/* Os selects da classificação do ativo cortavam a opção escolhida ("Automática (F…") em
+   meia largura: abaixo de ~360px úteis, eles empilham. */
+.asset-labels .adv-row .field {
+  min-width: 160px;
+}
 /* `:not([type="range"])` não é preciosismo: esta regra tem especificidade (0,1,1) contra
    os (0,1,0) de `.weight-slider`, então venceria INDEPENDENTEMENTE da ordem no arquivo, e
    o slider viria com borda e padding por cima do `appearance: none`. A regra de alvo de
@@ -1479,9 +1484,12 @@ details[open] > summary .icon-chevron {
   color: var(--green);
   white-space: nowrap;
 }
+/* Grade de 3: com seis blocos (taxa, vs. CDI, ganho; ano, mês, N dias), o trio dos
+   rendimentos recentes fica numa fileira só. No flex com min-width ele quebrava 2+1 e
+   o último bloco ficava órfão. */
 .reserve-metrics {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   padding: 0 14px 10px;
 }
@@ -1490,7 +1498,7 @@ details[open] > summary .icon-chevron {
   flex-direction: column;
   gap: 1px;
   font-size: var(--fs-14);
-  min-width: 110px;
+  min-width: 0;
 }
 /* Valor interpolado ou projetado: só o estilo muda, sem texto na tela (o leitor de tela
    ouve "estimado"). 0.65 mantém o contraste acima de 4,5:1 sobre o --card nos dois temas. */
@@ -1521,6 +1529,11 @@ details[open] > summary .icon-chevron {
 }
 .reserve-archive {
   color: var(--danger);
+}
+/* A lixeira do lançamento: 18px de largura numa ação que apaga dado. */
+.reserve-entry .reserve-archive {
+  min-width: 44px;
+  justify-content: center;
 }
 .reserve-entries {
   list-style: none;
@@ -1912,6 +1925,7 @@ details[open] > summary .icon-chevron {
 .basket-add input {
   flex: 1;
   max-width: 220px;
+  min-height: 44px;
   padding: 8px;
   border: 2px solid var(--line);
   border-radius: var(--radius-sm);
@@ -2118,8 +2132,38 @@ details[open] > summary .icon-chevron {
   flex-direction: column;
   gap: 8px;
 }
-.target-classes h2 {
+/* Título de CARTÃO, como em todo o app (Plex 14px, negrito): em Fraunces 22px, os cartões
+   do Alvo falavam mais alto que os da Carteira e do Plantar. Fraunces fica para o título
+   de seção fora do cartão ("Composição de cada classe"). */
+.target-classes h2,
+.tp-chart-head h2 {
   margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--fs-14);
+  font-weight: 700;
+}
+/* Os campos das metas eram <input type=number> sem estilo: borda preta de 1px no claro,
+   caixa cinza do navegador no escuro, 13px (o iOS dá zoom abaixo de 16). */
+.pct-input {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.pct-input input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-16);
+  background: var(--card);
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pct-input > span {
+  color: var(--muted);
 }
 .target-classes p {
   margin: 0;
@@ -2178,9 +2222,7 @@ details[open] > summary .icon-chevron {
   gap: 10px;
   flex-wrap: wrap;
 }
-.tp-chart-head h2 {
-  margin: 0;
-}
+
 .tp-chart-sum {
   font-size: var(--fs-13);
 }
@@ -2243,7 +2285,12 @@ details[open] > summary .icon-chevron {
   flex-direction: column;
   gap: 4px;
 }
+/* Classe com meta 0%: recua pela cor, não por opacidade — a 0,55 o "meta 0%" caía a
+   2,3:1. A bolinha, que não é texto, segue esmaecida. */
 .tp-class-off {
+  color: var(--muted);
+}
+.tp-class-off .tp-dot {
   opacity: 0.55;
 }
 .tp-class-head {
@@ -2329,8 +2376,8 @@ details[open] > summary .icon-chevron {
   padding: 1px 6px;
 }
 .also-remove {
-  padding: 0;
-  min-width: auto;
+  padding: 0 6px;
+  min-width: 24px;
 }
 .also-add-btn {
   font-size: var(--fs-12);
@@ -2357,6 +2404,7 @@ details[open] > summary .icon-chevron {
 }
 .weight-input {
   width: 100%;
+  min-height: 44px;
   padding: 8px;
   border: 2px solid var(--line);
   border-radius: var(--radius-sm);
@@ -2367,7 +2415,7 @@ details[open] > summary .icon-chevron {
   font-variant-numeric: tabular-nums;
 }
 .weight-remove {
-  min-width: 32px;
+  min-width: 44px;
   text-align: center;
   padding: 0 4px;
 }
